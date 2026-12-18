@@ -1,26 +1,24 @@
-"""BaseAgent contract and dynamic registry for IDE-extensible controllers."""
+"""Minimal BaseAgent contract and registry."""
 
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 
-from backend.schema.models import ControlCommand, ObservationPacket
+from backend.schema.models import ControlCommand
 
 
 class BaseAgent(ABC):
-    """All onboard control algorithms implement this interface."""
-
     agent_id: str = "base"
     display_name: str = "Base Agent"
     description: str = ""
 
     def reset(self) -> None:
-        """Reset internal controller state before a new run."""
+        pass
 
     @abstractmethod
-    def step(self, obs: ObservationPacket, dt: float) -> ControlCommand:
-        """Compute next velocity & steering command purely from ObservationPacket."""
+    def step(self, dt: float) -> ControlCommand:
+        """Compute velocity & steering command for the current simulation tick."""
 
 
 @dataclass(frozen=True)

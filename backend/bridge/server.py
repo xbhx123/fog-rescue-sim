@@ -1,9 +1,8 @@
-"""FastAPI REST & WebSocket server driving SimulationEngine at 30 Hz broadcast."""
+"""Minimal FastAPI + WebSocket backend for track_v1 modeling and manual test-driving."""
 
 from __future__ import annotations
 
 import asyncio
-import json
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
@@ -12,29 +11,24 @@ from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-from backend.agents import AGENT_REGISTRY
 from backend.core.engine import SimulationEngine
-from backend.schema.models import ManualInput, SimConfigUpdate
+from backend.schema.models import ManualInput
 
 ROOT_DIR = Path(__file__).resolve().parent.parent.parent
-SCENES_DIR = ROOT_DIR / "scenes"
-DEFAULT_SCENE = SCENES_DIR / "22_fog_lab.json"
+TRACK_PATH = ROOT_DIR / "scenes" / "track_v1.json"
 
 
-class AgentSelectBody(BaseModel):
-    agent_id: str
+class ResetBody(BaseModel):
+    spawn_id: str | None = None
 
 
 class SimServerState:
     def __init__(self) -> None:
-        self.engine = SimulationEngine(DEFAULT_SCENE, agent_id="fused_vision_tof_imu", dt_s=0.02)
-        self.constraints: dict[str, Any] = json.loads(
-            (SCENES_DIR / "constraints.json").read_text(encoding="utf-8")
-        )
+        self.engine = SimulationEngine(TRACK_PATH, dt_s=0.02)
         self.clients: set[WebSocket] = set()
         self._task: asyncio.Task[None] | None = None
 
-    async def broadcast_frame(self) -> None:
+    async def broadcast(self) -> None:
         if not self.clients:
             return
         payload = self.engine.last_frame.model_dump()
@@ -48,12 +42,11 @@ class SimServerState:
             self.clients.discard(ws)
 
     async def run_loop(self) -> None:
-        # Step 50 Hz physics; broadcast ~25 Hz (every 2 steps) for smooth 30fps WebGL rendering
         while True:
             if self.engine.running:
                 self.engine.step()
-                if self.engine.step_count % 2 == 0 or not self.engine.running:
-                    await self.broadcast_frame()
+                if self.engine.step_count % 2 == 0:
+                    await self.broadcast()
                 await asyncio.sleep(self.engine.dt_s)
             else:
                 await asyncio.sleep(0.03)
@@ -76,11 +69,7 @@ async def lifespan(app: FastAPI):
                 pass
 
 
-app = FastAPI(
-    title="Fog Rescue Sim Backend",
-    version="0.1.0",
-    lifespan=lifespan,
-)
+app = FastAPI(title="Fog Rescue Sim - Track Topology Base", version="0.2.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -93,59 +82,30 @@ app.add_middleware(
 async def health() -> dict[str, Any]:
     return {
         "status": "ok",
-        "scene_id": sim_state.engine.scene["scene_id"],
-        "agent_id": sim_state.engine.agent_id,
+        "track_id": sim_state.engine.track["track_id"],
+        "valid": sim_state.engine.validation["valid"],
         "running": sim_state.engine.running,
     }
 
 
-@app.get("/api/scene")
-async def get_scene() -> dict[str, Any]:
+@app.get("/api/track")
+async def get_track() -> dict[str, Any]:
+    sim_state.engine.reload_track()
     return {
-        "scene": sim_state.engine.scene,
-        "centerline": sim_state.engine.centerline,
-        "constraints": sim_state.constraints,
-    }
-
-
-@app.get("/api/agents")
-async def get_agents() -> dict[str, Any]:
-    return {
-        "agents": [
-            {
-                "agent_id": meta.agent_id,
-                "display_name": meta.display_name,
-                "description": meta.description,
-            }
-            for meta in AGENT_REGISTRY.values()
-        ],
-        "active_agent_id": sim_state.engine.agent_id,
+        "track": sim_state.engine.track,
+        "validation": sim_state.engine.validation,
     }
 
 
 @app.post("/api/sim/reset")
-async def reset_sim() -> dict[str, Any]:
+async def reset_sim(body: ResetBody | None = None) -> dict[str, Any]:
     sim_state.engine.running = False
-    frame = sim_state.engine.reset()
-    await sim_state.broadcast_frame()
+    spawn_id = body.spawn_id if body else None
+    if spawn_id and spawn_id not in sim_state.engine.spawn_map:
+        raise HTTPException(status_code=404, detail=f"Unknown spawn_id: {spawn_id}")
+    frame = sim_state.engine.reset(spawn_id)
+    await sim_state.broadcast()
     return frame.model_dump()
-
-
-@app.post("/api/sim/agent")
-async def select_agent(body: AgentSelectBody) -> dict[str, Any]:
-    if body.agent_id not in AGENT_REGISTRY:
-        raise HTTPException(status_code=404, detail=f"Unknown agent: {body.agent_id}")
-    sim_state.engine.running = False
-    frame = sim_state.engine.select_agent(body.agent_id)
-    await sim_state.broadcast_frame()
-    return frame.model_dump()
-
-
-@app.post("/api/sim/config")
-async def update_config(body: SimConfigUpdate) -> dict[str, Any]:
-    cfg = sim_state.engine.update_config(body)
-    await sim_state.broadcast_frame()
-    return cfg
 
 
 @app.websocket("/ws/sim")
@@ -159,43 +119,29 @@ async def ws_sim(websocket: WebSocket) -> None:
             cmd = msg.get("cmd")
             if cmd == "play":
                 sim_state.engine.running = True
-                await sim_state.broadcast_frame()
+                await sim_state.broadcast()
             elif cmd == "pause":
                 sim_state.engine.running = False
                 sim_state.engine.last_frame = sim_state.engine.last_frame.model_copy(
                     update={"running": False}
                 )
-                await sim_state.broadcast_frame()
-            elif cmd == "step":
-                sim_state.engine.running = False
-                sim_state.engine.step()
-                await sim_state.broadcast_frame()
+                await sim_state.broadcast()
             elif cmd == "reset":
                 sim_state.engine.running = False
-                sim_state.engine.reset()
-                await sim_state.broadcast_frame()
-            elif cmd == "select_agent":
-                aid = str(msg.get("agent_id", ""))
-                if aid in AGENT_REGISTRY:
-                    sim_state.engine.running = False
-                    sim_state.engine.select_agent(aid)
-                    await sim_state.broadcast_frame()
-            elif cmd == "set_config":
-                cfg = SimConfigUpdate(**{k: v for k, v in msg.items() if k != "cmd"})
-                sim_state.engine.update_config(cfg)
-                sim_state.engine.last_frame = sim_state.engine.last_frame.model_copy(
-                    update={
-                        "config": sim_state.engine.display_pipeline.config_dict()
-                        | {"fog_enabled": sim_state.engine.fog_enabled}
-                    }
-                )
-                await sim_state.broadcast_frame()
+                sim_state.engine.reset(msg.get("spawn_id"))
+                await sim_state.broadcast()
+            elif cmd == "teleport":
+                sid = str(msg.get("spawn_id", ""))
+                if sid in sim_state.engine.spawn_map:
+                    sim_state.engine.teleport(sid)
+                    await sim_state.broadcast()
             elif cmd == "manual_input":
-                manual = ManualInput(
-                    throttle=float(msg.get("throttle", 0.0)),
-                    steer=float(msg.get("steer", 0.0)),
+                sim_state.engine.set_manual_input(
+                    ManualInput(
+                        throttle=float(msg.get("throttle", 0.0)),
+                        steer=float(msg.get("steer", 0.0)),
+                    )
                 )
-                sim_state.engine.set_manual_input(manual)
     except WebSocketDisconnect:
         pass
     finally:

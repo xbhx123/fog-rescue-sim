@@ -1,20 +1,20 @@
-"""Manual keyboard (WASD / Arrow keys) agent for interactive IDE debugging."""
+"""Manual keyboard (WASD / Arrow keys) test-driving controller."""
 
 from __future__ import annotations
 
 import math
 
 from backend.agents.base import BaseAgent, register_agent
-from backend.schema.models import ControlCommand, ManualInput, ObservationPacket
+from backend.schema.models import ControlCommand, ManualInput
 
 
 @register_agent
 class ManualKeyboardAgent(BaseAgent):
     agent_id = "manual_keyboard"
-    display_name = "手动驾驶（WASD / 方向键）"
-    description = "通过浏览器键盘实时遥控小车驶入雾区、测试 ToF 测距与手机双 720×540 画面变化。"
+    display_name = "手动试驾（WASD / 方向键）"
+    description = "在赛道拓扑上实时驾驶小车，对照第一视角与全局俯视图。"
 
-    def __init__(self, max_speed_mps: float = 0.70, max_steer_deg: float = 30.0) -> None:
+    def __init__(self, max_speed_mps: float = 0.75, max_steer_deg: float = 32.0) -> None:
         self.max_speed_mps = max_speed_mps
         self.max_steer_rad = math.radians(max_steer_deg)
         self._input = ManualInput()
@@ -25,11 +25,8 @@ class ManualKeyboardAgent(BaseAgent):
     def reset(self) -> None:
         self._input = ManualInput()
 
-    def step(self, obs: ObservationPacket, dt: float) -> ControlCommand:
-        target_v = self._input.throttle * self.max_speed_mps
-        target_steer = self._input.steer * self.max_steer_rad
+    def step(self, dt: float) -> ControlCommand:
         return ControlCommand(
-            target_v_mps=target_v,
-            target_steer_rad=target_steer,
-            ctrl_state="MANUAL_FOG" if obs.fog_alpha > 0.25 else "MANUAL_DRIVE",
+            target_v_mps=self._input.throttle * self.max_speed_mps,
+            target_steer_rad=self._input.steer * self.max_steer_rad,
         )

@@ -3,88 +3,73 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>第 22 届「雾境驰援」3D 双视角仿真工作台</title>
+    <title>雾境驰援 · 赛道拓扑建模与视角对照工作台</title>
   </head>
   <body>
     <header class="topbar">
       <div class="brand">
-        <h1>第 22 届「雾境驰援」3D 双视角仿真工作台</h1>
+        <h1>雾境驰援 · 赛道拓扑建模工作台 (`track_v1`)</h1>
         <span class="pill" id="connStatus">连接中...</span>
-        <span class="pill pill-muted">静音 · 3.20×2.40 m 蓝底 · official_score = null</span>
+        <span class="pill pill-muted" id="valBadge">校验中...</span>
       </div>
       <div class="toolbar">
-        <label>算法：
-          <select id="agentSelect"></select>
+        <label>传送点：
+          <select id="spawnSelect"></select>
         </label>
-        <button id="playBtn" type="button">播放</button>
-        <button id="stepBtn" type="button">单步</button>
-        <button id="resetBtn" type="button">重置</button>
-        <button id="camResetBtn" type="button">复位裁判视角</button>
-        <button id="layoutBtn" type="button">切换横竖屏</button>
+        <button id="playBtn" type="button">启动试驾</button>
+        <button id="resetBtn" type="button">复位</button>
+        <button id="viewModeBtn" type="button">切换正交俯视 (V04对照)</button>
+        <button id="camResetBtn" type="button">复位 3D 视角</button>
       </div>
     </header>
 
     <section class="configbar">
-      <label class="cfg-item">
-        显示延迟：<span id="delayVal">80</span> ms
-        <input id="delaySlider" type="range" min="0" max="200" step="20" value="80" />
-      </label>
-      <label class="cfg-item">
-        <input id="fogToggle" type="checkbox" checked /> 启用雾区白化
-      </label>
-      <label class="cfg-item">
-        <input id="degradeToggle" type="checkbox" /> 模拟拍屏退化（黑边/色偏/噪点）
-      </label>
-      <span class="hint" id="manualHint" style="display: none;">
-        手动模式：使用 <b>W/A/S/D</b> 或 <b>方向键</b> 驾驶小车进入雾区
-      </span>
+      <label class="cfg-item"><input id="zoneToggle" type="checkbox" checked /> 功能区参照框 (①②③④)</label>
+      <label class="cfg-item"><input id="centerToggle" type="checkbox" checked /> 赛道中心线</label>
+      <label class="cfg-item"><input id="gridToggle" type="checkbox" /> 0.5 m 坐标网格</label>
+      <span class="hint">点击「启动试驾」后使用 <b>W/A/S/D</b> 或 <b>方向键</b> 驾驶小车巡线与入库对照</span>
     </section>
 
     <main class="workspace">
-      <section class="panel referee-panel">
+      <section class="panel">
         <div class="panel-head">
-          <span>裁判 3D 全局视角（含实体圆柱、ToF 激光束、动态行人 · 拖拽旋转/滚轮缩放）</span>
-          <span class="state-badge" id="ctrlStateBadge">READY</span>
+          <span>全局拓扑视图（3.20 × 2.40 m 蓝底内沿 + 0.05 m 黄带）</span>
+          <span class="state-badge" id="zoneBadge">READY</span>
         </div>
-        <div class="ref-canvas-wrap">
-          <canvas id="refCanvas"></canvas>
+        <div class="canvas-wrap">
+          <canvas id="globalCanvas"></canvas>
         </div>
       </section>
 
-      <section class="panel phone-panel">
+      <section class="panel">
         <div class="panel-head">
-          <span>车载手机屏模拟（约 5 英寸 · 双 720×540 逻辑口 · 不含实体圆柱）</span>
-          <span id="layoutLabel">竖屏上下</span>
+          <span>第一视角对照（720×540 · 对照 V01 / V02 画面）</span>
+          <span id="camReadout">h=0.11m · FOV=78° · pitch=-3°</span>
         </div>
-        <div id="phoneShell" class="phone-shell portrait">
-          <div class="vp-box">
-            <div class="vp-title">俯视逻辑口 (720×540)</div>
-            <canvas id="topCanvas" width="720" height="540"></canvas>
-          </div>
-          <div class="vp-box">
-            <div class="vp-title">第一视角逻辑口 (720×540 · 实车白雾遮蔽)</div>
-            <canvas id="fpvCanvas" width="720" height="540"></canvas>
-          </div>
+        <div class="fpv-wrap">
+          <canvas id="fpvCanvas" width="720" height="540"></canvas>
+        </div>
+        <div class="sliders">
+          <label>视角高度：<span id="vCamH">0.11</span> m
+            <input id="sCamH" type="range" min="0.06" max="0.20" step="0.01" value="0.11" />
+          </label>
+          <label>视野宽度 FOV：<span id="vFov">78</span>°
+            <input id="sFov" type="range" min="50" max="100" step="2" value="78" />
+          </label>
+          <label>俯仰角：<span id="vPitch">-3</span>°
+            <input id="sPitch" type="range" min="-15" max="10" step="1" value="-3" />
+          </label>
         </div>
       </section>
     </main>
 
     <section class="telemetry-grid">
-      <div class="kpi"><div class="k">裁判时钟 referee_time_s</div><div class="v" id="kRefT">0.00 s</div></div>
-      <div class="kpi"><div class="k">显示时钟 display_time_s</div><div class="v" id="kDispT">0.00 s</div></div>
-      <div class="kpi"><div class="k">车端视觉置信度</div><div class="v" id="kVis">1.00</div></div>
-      <div class="kpi"><div class="k">ToF 前向最小测距</div><div class="v" id="kTof">1.60 m</div></div>
-      <div class="kpi"><div class="k">车体距柱物理净距</div><div class="v" id="kClr">0.000 m</div></div>
-      <div class="kpi"><div class="k">IMU 振动 (矮丘/网格)</div><div class="v" id="kVib">0.00 g</div></div>
-      <div class="kpi"><div class="k">正式计分 official_score</div><div class="v" id="kScore">null</div></div>
-    </section>
-
-    <section class="panel events-panel">
-      <div class="panel-head">
-        <span>双时钟事实事件流（referee_time_s vs display_time_s）</span>
-        <span id="eventCount">0 条事件</span>
-      </div>
-      <div id="eventsList" class="events-list"></div>
+      <div class="kpi"><div class="k">位置 (x, y)</div><div class="v" id="kPos">0.00, 0.00 m</div></div>
+      <div class="kpi"><div class="k">航向 yaw</div><div class="v" id="kYaw">0.0°</div></div>
+      <div class="kpi"><div class="k">速度 / 转角</div><div class="v" id="kVel">0.00 m/s · 0°</div></div>
+      <div class="kpi"><div class="k">所在路段 ID</div><div class="v" id="kRoad">-</div></div>
+      <div class="kpi"><div class="k">3.20×2.40 内沿检查</div><div class="v" id="kBounds">在界内</div></div>
+      <div class="kpi"><div class="k">主环 / 支路长度</div><div class="v" id="kLen">-</div></div>
     </section>
 
     <script type="module" src="/src/main.ts"></script>

@@ -1,29 +1,31 @@
 import "./style.css";
 import { WorldScene } from "./scene/WorldScene";
-import type { AgentMeta, FrameState, ScenePayload } from "./types";
+import type { CameraConfig, TrackPayload, VehicleStateFrame } from "./types";
 import { DualViewportRenderer } from "./viewports/DualViewportRenderer";
 
 const connStatus = document.getElementById("connStatus")!;
-const agentSelect = document.getElementById("agentSelect") as HTMLSelectElement;
+const valBadge = document.getElementById("valBadge")!;
+const spawnSelect = document.getElementById("spawnSelect") as HTMLSelectElement;
 const playBtn = document.getElementById("playBtn") as HTMLButtonElement;
-const stepBtn = document.getElementById("stepBtn") as HTMLButtonElement;
 const resetBtn = document.getElementById("resetBtn") as HTMLButtonElement;
+const viewModeBtn = document.getElementById("viewModeBtn") as HTMLButtonElement;
 const camResetBtn = document.getElementById("camResetBtn") as HTMLButtonElement;
-const layoutBtn = document.getElementById("layoutBtn") as HTMLButtonElement;
-const delaySlider = document.getElementById("delaySlider") as HTMLInputElement;
-const delayVal = document.getElementById("delayVal")!;
-const fogToggle = document.getElementById("fogToggle") as HTMLInputElement;
-const degradeToggle = document.getElementById("degradeToggle") as HTMLInputElement;
-const phoneShell = document.getElementById("phoneShell")!;
-const layoutLabel = document.getElementById("layoutLabel")!;
-const manualHint = document.getElementById("manualHint")!;
+
+const zoneToggle = document.getElementById("zoneToggle") as HTMLInputElement;
+const centerToggle = document.getElementById("centerToggle") as HTMLInputElement;
+const gridToggle = document.getElementById("gridToggle") as HTMLInputElement;
+
+const sCamH = document.getElementById("sCamH") as HTMLInputElement;
+const sFov = document.getElementById("sFov") as HTMLInputElement;
+const sPitch = document.getElementById("sPitch") as HTMLInputElement;
 
 let ws: WebSocket | null = null;
-let latestFrame: FrameState | null = null;
+let latestFrame: VehicleStateFrame | null = null;
 let world: WorldScene | null = null;
 let renderer: DualViewportRenderer | null = null;
+let isTopView = false;
 
-const pressedKeys = new Set<string>();
+const pressed = new Set<string>();
 
 function sendCmd(payload: Record<string, unknown>): void {
   if (ws && ws.readyState === WebSocket.OPEN) {
@@ -31,140 +33,136 @@ function sendCmd(payload: Record<string, unknown>): void {
   }
 }
 
-function syncManualKeys(): void {
-  if (agentSelect.value !== "manual_keyboard") return;
+function syncKeys(): void {
   let throttle = 0;
   let steer = 0;
-  if (pressedKeys.has("KeyW") || pressedKeys.has("ArrowUp")) throttle += 1;
-  if (pressedKeys.has("KeyS") || pressedKeys.has("ArrowDown")) throttle -= 0.7;
-  if (pressedKeys.has("KeyA") || pressedKeys.has("ArrowLeft")) steer += 1;
-  if (pressedKeys.has("KeyD") || pressedKeys.has("ArrowRight")) steer -= 1;
+  if (pressed.has("KeyW") || pressed.has("ArrowUp")) throttle += 1;
+  if (pressed.has("KeyS") || pressed.has("ArrowDown")) throttle -= 0.7;
+  if (pressed.has("KeyA") || pressed.has("ArrowLeft")) steer += 1;
+  if (pressed.has("KeyD") || pressed.has("ArrowRight")) steer -= 1;
   sendCmd({ cmd: "manual_input", throttle, steer });
 }
 
-function updateHud(frame: FrameState): void {
-  document.getElementById("ctrlStateBadge")!.textContent = frame.ctrl_state;
-  document.getElementById("kRefT")!.textContent = `${frame.referee_time_s.toFixed(2)} s`;
-  document.getElementById("kDispT")!.textContent = `${frame.display_time_s.toFixed(2)} s`;
-  document.getElementById("kVis")!.textContent = frame.display_visual_confidence.toFixed(2);
-  document.getElementById("kTof")!.textContent = `${frame.min_front_tof_m.toFixed(2)} m`;
-  document.getElementById("kClr")!.textContent = `${frame.min_cylinder_clearance_m.toFixed(3)} m`;
-  document.getElementById("kVib")!.textContent = `${frame.imu_vibration_g.toFixed(2)} g`;
-  document.getElementById("kScore")!.textContent =
-    frame.official_score === null ? "null (未发布)" : String(frame.official_score);
+function syncCameraSliders(): void {
+  const cfg: CameraConfig = {
+    camHeightM: Number(sCamH.value),
+    fovDeg: Number(sFov.value),
+    pitchDeg: Number(sPitch.value),
+  };
+  document.getElementById("vCamH")!.textContent = cfg.camHeightM.toFixed(2);
+  document.getElementById("vFov")!.textContent = String(cfg.fovDeg);
+  document.getElementById("vPitch")!.textContent = String(cfg.pitchDeg);
+  document.getElementById("camReadout")!.textContent =
+    `h=${cfg.camHeightM.toFixed(2)}m · FOV=${cfg.fovDeg}° · pitch=${cfg.pitchDeg}°`;
+  renderer?.setCameraConfig(cfg);
+}
 
-  playBtn.textContent = frame.running ? "暂停" : "播放";
-  manualHint.style.display = frame.agent_id === "manual_keyboard" ? "inline" : "none";
-
-  const listEl = document.getElementById("eventsList")!;
-  document.getElementById("eventCount")!.textContent = `${frame.events.length} 条事件`;
-  listEl.innerHTML = frame.events
-    .slice()
-    .reverse()
-    .map((ev) => {
-      const warn = ev.event_type.includes("collision") || ev.event_type.includes("boundary");
-      return `<div class="ev-row ${warn ? "warn" : ""}">
-        <span>ref=${ev.referee_time_s.toFixed(2)}s</span>
-        <span>disp=${ev.display_time_s.toFixed(2)}s</span>
-        <span>${ev.event_type}</span>
-        <span>${JSON.stringify(ev.detail)}</span>
-      </div>`;
-    })
-    .join("");
+function updateHud(frame: VehicleStateFrame): void {
+  document.getElementById("zoneBadge")!.textContent = frame.current_zone;
+  document.getElementById("kPos")!.textContent = `${frame.x_m.toFixed(2)}, ${frame.y_m.toFixed(2)} m`;
+  document.getElementById("kYaw")!.textContent = `${((frame.yaw_rad * 180) / Math.PI).toFixed(1)}°`;
+  document.getElementById("kVel")!.textContent = `${frame.v_mps.toFixed(2)} m/s · ${frame.steer_deg.toFixed(1)}°`;
+  document.getElementById("kRoad")!.textContent = frame.active_road_id;
+  const kb = document.getElementById("kBounds")!;
+  kb.textContent = frame.in_bounds ? "在界内" : "越界!";
+  kb.style.color = frame.in_bounds ? "#6ee7b7" : "#f87171";
+  playBtn.textContent = frame.running ? "暂停试驾" : "启动试驾";
 }
 
 function connectWs(): void {
   const proto = window.location.protocol === "https:" ? "wss" : "ws";
   ws = new WebSocket(`${proto}://${window.location.host}/ws/sim`);
   ws.onopen = () => {
-    connStatus.textContent = "已连接后端 (50Hz 内核)";
+    connStatus.textContent = "已连接后端";
     connStatus.classList.remove("offline");
   };
   ws.onclose = () => {
-    connStatus.textContent = "已断开 · 重连中...";
+    connStatus.textContent = "断开 · 重连中...";
     connStatus.classList.add("offline");
     setTimeout(connectWs, 1200);
   };
   ws.onmessage = (evt) => {
-    latestFrame = JSON.parse(evt.data) as FrameState;
+    latestFrame = JSON.parse(evt.data) as VehicleStateFrame;
     world?.updateFromFrame(latestFrame);
     updateHud(latestFrame);
   };
 }
 
 async function bootstrap(): Promise<void> {
-  const [sceneRes, agentsRes] = await Promise.all([
-    fetch("/api/scene"),
-    fetch("/api/agents"),
-  ]);
-  const scenePayload = (await sceneRes.json()) as ScenePayload;
-  const agentsPayload = (await agentsRes.json()) as {
-    agents: AgentMeta[];
-    active_agent_id: string;
-  };
+  const res = await fetch("/api/track");
+  const payload = (await res.json()) as TrackPayload;
 
-  agentSelect.innerHTML = "";
-  for (const ag of agentsPayload.agents) {
+  valBadge.textContent = payload.validation.valid
+    ? `几何校验通过 · 路宽 ${payload.validation.min_road_width_m}m · ${payload.validation.bay_count} 车位`
+    : `校验失败: ${payload.validation.errors.join("; ")}`;
+
+  const roadLenSummary = payload.track.roads
+    .map((r) => `${r.id}: ${r.length_m.toFixed(2)}m`)
+    .join(" / ");
+  document.getElementById("kLen")!.textContent = roadLenSummary;
+
+  spawnSelect.innerHTML = "";
+  for (const sp of payload.track.spawn_points) {
     const opt = document.createElement("option");
-    opt.value = ag.agent_id;
-    opt.textContent = ag.display_name;
-    opt.title = ag.description;
-    agentSelect.appendChild(opt);
+    opt.value = sp.id;
+    opt.textContent = sp.label;
+    spawnSelect.appendChild(opt);
   }
-  agentSelect.value = agentsPayload.active_agent_id;
 
-  const refCanvas = document.getElementById("refCanvas") as HTMLCanvasElement;
-  const topCanvas = document.getElementById("topCanvas") as HTMLCanvasElement;
+  const globalCanvas = document.getElementById("globalCanvas") as HTMLCanvasElement;
   const fpvCanvas = document.getElementById("fpvCanvas") as HTMLCanvasElement;
-
-  world = new WorldScene(scenePayload);
+  world = new WorldScene(payload);
   renderer = new DualViewportRenderer(
     world,
-    refCanvas,
-    topCanvas,
+    globalCanvas,
     fpvCanvas,
-    scenePayload.scene.arena.inner_width_m,
-    scenePayload.scene.arena.inner_height_m
+    payload.track.arena.inner_width_m,
+    payload.track.arena.inner_height_m
   );
 
-  window.addEventListener("resize", () => renderer?.resizeReferee());
+  const syncOverlays = () =>
+    world?.setOverlays({
+      showZoneHints: zoneToggle.checked,
+      showCenterlines: centerToggle.checked,
+      showGrid: gridToggle.checked,
+    });
+  zoneToggle.addEventListener("change", syncOverlays);
+  centerToggle.addEventListener("change", syncOverlays);
+  gridToggle.addEventListener("change", syncOverlays);
+  syncOverlays();
+
+  sCamH.addEventListener("input", syncCameraSliders);
+  sFov.addEventListener("input", syncCameraSliders);
+  sPitch.addEventListener("input", syncCameraSliders);
+  syncCameraSliders();
+
+  window.addEventListener("resize", () => renderer?.resizeGlobal());
   playBtn.addEventListener("click", () => {
     sendCmd({ cmd: latestFrame?.running ? "pause" : "play" });
   });
-  stepBtn.addEventListener("click", () => sendCmd({ cmd: "step" }));
-  resetBtn.addEventListener("click", () => sendCmd({ cmd: "reset" }));
-  camResetBtn.addEventListener("click", () => renderer?.resetRefereeCamera());
-
-  agentSelect.addEventListener("change", () => {
-    sendCmd({ cmd: "select_agent", agent_id: agentSelect.value });
+  resetBtn.addEventListener("click", () => {
+    sendCmd({ cmd: "reset", spawn_id: spawnSelect.value });
   });
-
-  delaySlider.addEventListener("input", () => {
-    delayVal.textContent = delaySlider.value;
-    sendCmd({ cmd: "set_config", display_delay_ms: Number(delaySlider.value) });
+  spawnSelect.addEventListener("change", () => {
+    sendCmd({ cmd: "teleport", spawn_id: spawnSelect.value });
   });
-  fogToggle.addEventListener("change", () => {
-    sendCmd({ cmd: "set_config", fog_enabled: fogToggle.checked });
+  viewModeBtn.addEventListener("click", () => {
+    isTopView = !isTopView;
+    renderer?.setTopViewMode(isTopView);
+    viewModeBtn.textContent = isTopView ? "切回 3D 自由视角" : "切换正交俯视 (V04对照)";
   });
-  degradeToggle.addEventListener("change", () => {
-    sendCmd({ cmd: "set_config", screen_degradation: degradeToggle.checked });
-  });
-  layoutBtn.addEventListener("click", () => {
-    const isPortrait = phoneShell.classList.contains("portrait");
-    const next = isPortrait ? "landscape" : "portrait";
-    phoneShell.classList.toggle("portrait", !isPortrait);
-    phoneShell.classList.toggle("landscape", isPortrait);
-    layoutLabel.textContent = next === "portrait" ? "竖屏上下" : "横屏左右";
-    sendCmd({ cmd: "set_config", layout_mode: next });
-  });
+  camResetBtn.addEventListener("click", () => renderer?.resetGlobalCamera());
 
   window.addEventListener("keydown", (e) => {
-    pressedKeys.add(e.code);
-    syncManualKeys();
+    if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) {
+      e.preventDefault();
+    }
+    pressed.add(e.code);
+    syncKeys();
   });
   window.addEventListener("keyup", (e) => {
-    pressedKeys.delete(e.code);
-    syncManualKeys();
+    pressed.delete(e.code);
+    syncKeys();
   });
 
   connectWs();

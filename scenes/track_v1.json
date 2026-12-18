@@ -1,0 +1,119 @@
+{
+  "schema_version": "1.0.0",
+  "track_id": "track_v1",
+  "title": "第 22 届雾境驰援 · 视频对照参数化赛道拓扑 (V1)",
+  "status": "engineering_assumption_from_videos",
+  "evidence_refs": ["A01", "A05", "V01", "V02", "V04", "F14"],
+  "arena": {
+    "surface_color": "#5b9bf6",
+    "sky_color": "#171e26",
+    "inner_width_m": 3.20,
+    "inner_height_m": 2.40,
+    "yellow_border_width_m": 0.05,
+    "outer_width_m": 3.30,
+    "outer_height_m": 2.50
+  },
+  "roads": [
+    {
+      "id": "outer_loop",
+      "label": "外圈顺时针主环道",
+      "kind": "rounded_loop",
+      "width_m": 0.38,
+      "border_width_m": 0.018,
+      "vertices_m": [
+        [0.36, 2.04],
+        [2.84, 2.04],
+        [2.84, 0.36],
+        [0.36, 0.36]
+      ],
+      "corner_radii_m": [0.34, 0.34, 0.34, 0.34]
+    },
+    {
+      "id": "inner_branch",
+      "label": "内环并行支路（T 口连通 + 车位通道）",
+      "kind": "polyline_branch",
+      "width_m": 0.38,
+      "border_width_m": 0.018,
+      "vertices_m": [
+        [0.36, 1.34],
+        [2.15, 1.34],
+        [2.15, 0.36]
+      ],
+      "corner_radii_m": [0.0, 0.32, 0.0]
+    }
+  ],
+  "parking_bays": {
+    "labels": ["1", "4", "2", "3"],
+    "x_start_m": 0.74,
+    "y_open_m": 1.15,
+    "extend_dir_y": -1,
+    "bay_width_m": 0.26,
+    "bay_depth_m": 0.34,
+    "border_width_m": 0.018,
+    "divider_width_m": 0.006,
+    "source_note": "V02 (00:25/01:50) 车位顺序 1,4,2,3 紧邻内支路展开"
+  },
+  "markings": {
+    "arrows": [
+      {"x_m": 0.36, "y_m": 1.10, "yaw_rad": 1.5708},
+      {"x_m": 1.05, "y_m": 2.04, "yaw_rad": 0.0},
+      {"x_m": 2.05, "y_m": 2.04, "yaw_rad": 0.0},
+      {"x_m": 2.84, "y_m": 1.25, "yaw_rad": -1.5708},
+      {"x_m": 2.45, "y_m": 0.36, "yaw_rad": 3.1416},
+      {"x_m": 1.25, "y_m": 0.36, "yaw_rad": 3.1416},
+      {"x_m": 1.25, "y_m": 1.34, "yaw_rad": 0.0},
+      {"x_m": 2.15, "y_m": 0.72, "yaw_rad": -1.5708}
+    ],
+    "start_finish": {
+      "x_m": 0.36,
+      "y_m": 1.62,
+      "yaw_rad": 1.5708,
+      "length_m": 0.16,
+      "width_m": 0.38
+    },
+    "crosswalk": {
+      "x_m": 1.65,
+      "y_m": 0.36,
+      "yaw_rad": 3.1416,
+      "length_m": 0.20,
+      "width_m": 0.38
+    },
+    "sign_markers": [
+      {"id": "qr_sign_ref", "kind": "qrcode_placeholder", "x_m": 1.48, "y_m": 2.27, "label": "二维码参考位"},
+      {"id": "red_sign_ref", "kind": "red_sign_placeholder", "x_m": 1.82, "y_m": 1.80, "label": "红牌参考位"}
+    ]
+  },
+  "zone_hints": [
+    {
+      "id": "zone_1_fog",
+      "label": "① 大雾区 (V02/V04)",
+      "rect_m": [2.42, 0.62, 3.12, 1.68],
+      "color": "#e2e8f0"
+    },
+    {
+      "id": "zone_2_qr",
+      "label": "② 二维码区 (V01/V02/V04)",
+      "rect_m": [1.22, 1.82, 2.02, 2.26],
+      "color": "#38bdf8"
+    },
+    {
+      "id": "zone_3_parking",
+      "label": "③ 停车区 1-4-2-3 (V02/V04)",
+      "rect_m": [0.70, 0.78, 1.82, 1.55],
+      "color": "#22c55e"
+    },
+    {
+      "id": "zone_4_bump",
+      "label": "④ 斑马线与颠簸参考区 (V01/V04)",
+      "rect_m": [0.88, 0.14, 1.85, 0.58],
+      "color": "#f59e0b"
+    }
+  ],
+  "spawn_points": [
+    {"id": "start", "label": "起终点线前 (V01 00:02)", "x_m": 0.36, "y_m": 1.45, "yaw_rad": 1.5708},
+    {"id": "qr_straight", "label": "上直道二维码/车位旁瞰 (V02 00:25)", "x_m": 1.05, "y_m": 2.04, "yaw_rad": 0.0},
+    {"id": "fog_entry", "label": "右直道大雾区入口 (V02 00:05)", "x_m": 2.84, "y_m": 1.72, "yaw_rad": -1.5708},
+    {"id": "t_junction_bottom", "label": "下直道 T 型岔口 (V02 02:40)", "x_m": 2.48, "y_m": 0.36, "yaw_rad": 3.1416},
+    {"id": "parking_corridor", "label": "内支路四车位前 (V02 01:50)", "x_m": 0.70, "y_m": 1.34, "yaw_rad": 0.0}
+  ]
+}
