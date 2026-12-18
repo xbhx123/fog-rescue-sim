@@ -71,6 +71,9 @@ class SimulationEngine:
         for bay in self.track["parking_bays"]:
             if bay["x0_m"] <= x <= bay["x1_m"] and bay["y0_m"] <= y <= bay["y1_m"]:
                 return bay["id"], f"停车位 {bay['label']}"
+        for sb in self.track.get("side_bays", []):
+            if sb["x0_m"] <= x <= sb["x1_m"] and sb["y0_m"] <= y <= sb["y1_m"]:
+                return sb["id"], f"侧停位 {sb['label']}"
 
         best_road = "off_road"
         best_dist = float("inf")

@@ -1,4 +1,4 @@
-"""Focused tests for clean base and video-aligned track topology (track_v1)."""
+"""Focused tests for video-aligned track topology (F14/V01/V02 1:1 track_v1)."""
 
 from __future__ import annotations
 
@@ -47,7 +47,9 @@ def test_track_v1_geometry_and_constraints() -> None:
     assert val["min_curve_radius_m"] is not None
     assert val["min_curve_radius_m"] >= 0.288
     assert val["bay_count"] == 4
+    assert val["side_bay_count"] == 2
     assert [b["label"] for b in sampled["parking_bays"]] == ["1", "4", "2", "3"]
+    assert [b["label"] for b in sampled["side_bays"]] == ["A", "B"]
     for b in sampled["parking_bays"]:
         assert b["width_m"] > 0.22
         assert b["depth_m"] > 0.28
@@ -72,18 +74,31 @@ def test_engine_manual_drive_teleport_and_zones() -> None:
         frame = eng.step()
     assert frame.step == 20
     assert frame.v_mps > 0.2
-    assert frame.y_m > 1.45
+    assert frame.x_m > 0.68
 
-    f_branch = eng.teleport("parking_corridor")
-    assert f_branch.active_road_id == "inner_branch"
+    for sp_id in (
+        "fog_gate",
+        "bottom_qr_red",
+        "left_branch_entry",
+        "inner_vertical_ab",
+        "parking_corridor_west",
+        "parked_bay_4",
+    ):
+        f_sp = eng.teleport(sp_id)
+        assert f_sp.in_bounds is True
 
-    # Place vehicle inside bay 1 and verify zone classification
-    bay1 = eng.track["parking_bays"][0]
-    eng.vehicle.x = bay1["center_x_m"]
-    eng.vehicle.y = bay1["center_y_m"]
-    f_bay = eng._build_frame()
-    assert f_bay.active_road_id == "bay_1"
-    assert "停车位 1" in f_bay.current_zone
+    f_branch = eng.teleport("parking_corridor_west")
+    assert f_branch.active_road_id == "inner_loop_u"
+
+    f_bay4 = eng.teleport("parked_bay_4")
+    assert f_bay4.active_road_id == "bay_4"
+    assert "停车位 4" in f_bay4.current_zone
+
+    sb_a = eng.track["side_bays"][0]
+    eng.vehicle.x = sb_a["center_x_m"]
+    eng.vehicle.y = sb_a["center_y_m"]
+    f_sb = eng._build_frame()
+    assert f_sb.active_road_id == "side_bay_A"
 
 
 def test_fastapi_rest_and_websocket() -> None:
@@ -100,13 +115,14 @@ def test_fastapi_rest_and_websocket() -> None:
         assert data["validation"]["valid"] is True
         assert len(data["track"]["roads"]) == 2
         assert len(data["track"]["parking_bays"]) == 4
+        assert len(data["track"]["side_bays"]) == 2
 
         with client.websocket_connect("/ws/sim") as ws:
             init_frame = ws.receive_json()
             assert init_frame["step"] == 0
-            ws.send_json({"cmd": "teleport", "spawn_id": "qr_straight"})
+            ws.send_json({"cmd": "teleport", "spawn_id": "parking_corridor_west"})
             f_tp = ws.receive_json()
-            assert f_tp["spawn_id"] == "qr_straight"
-            ws.send_json({"cmd": "reset", "spawn_id": "start"})
+            assert f_tp["spawn_id"] == "parking_corridor_west"
+            ws.send_json({"cmd": "reset", "spawn_id": "fog_gate"})
             f_rst = ws.receive_json()
-            assert f_rst["spawn_id"] == "start"
+            assert f_rst["spawn_id"] == "fog_gate"

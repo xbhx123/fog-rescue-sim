@@ -12,7 +12,7 @@ function setLayerRecursive(obj: THREE.Object3D, layer: number): void {
   });
 }
 
-function makeSignTexture(text: string, mode: "bay" | "qr" | "red"): THREE.CanvasTexture {
+function makeSignTexture(text: string, mode: "bay" | "qr" | "red" | "ab"): THREE.CanvasTexture {
   const canvas = document.createElement("canvas");
   canvas.width = 128;
   canvas.height = 128;
@@ -27,7 +27,6 @@ function makeSignTexture(text: string, mode: "bay" | "qr" | "red"): THREE.Canvas
     ctx.strokeStyle = "#0f172a";
     ctx.lineWidth = 4;
     ctx.strokeRect(2, 2, 124, 124);
-    // Red bottom stripe seen in V01 / V02 signs
     ctx.fillStyle = "#b91c1c";
     ctx.fillRect(12, 102, 104, 12);
 
@@ -37,8 +36,13 @@ function makeSignTexture(text: string, mode: "bay" | "qr" | "red"): THREE.Canvas
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(text, 64, 54);
+    } else if (mode === "ab") {
+      ctx.fillStyle = "#0f172a";
+      ctx.font = "bold 52px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(text, 64, 54);
     } else {
-      // Crisp deterministic QR-like pattern for visual alignment
       ctx.fillStyle = "#0f172a";
       const cell = 10;
       for (let r = 0; r < 8; r++) {
@@ -90,7 +94,6 @@ export class WorldScene {
     const w = arena.inner_width_m;
     const h = arena.inner_height_m;
 
-    // Yellow outer boundary tape (3.30 x 2.50 m)
     const yellowMesh = new THREE.Mesh(
       new THREE.BoxGeometry(arena.outer_width_m, 0.004, arena.outer_height_m),
       new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.75 })
@@ -99,7 +102,6 @@ export class WorldScene {
     setLayerRecursive(yellowMesh, LAYER_WORLD);
     this.scene.add(yellowMesh);
 
-    // Bright sky-blue indoor surface (3.20 x 2.40 m) matching V01/V02/F14
     const blueGeo = new THREE.PlaneGeometry(w, h);
     blueGeo.rotateX(-Math.PI / 2);
     const blueMesh = new THREE.Mesh(
@@ -149,8 +151,6 @@ export class WorldScene {
   }
 
   private buildTwoLayerRoadNetwork(payload: TrackPayload): void {
-    // Layer A (y=0.0015): Black base wider by border_width on each side
-    // Layer B (y=0.0030): Pure white road top so T-junctions have zero interior seams
     for (const road of payload.track.roads) {
       const blackMesh = this.buildRoadStrip(road, road.border_width_m, 0.0015, 0x0f172a);
       const whiteMesh = this.buildRoadStrip(road, 0.0, 0.003, 0xffffff);
@@ -159,7 +159,7 @@ export class WorldScene {
       this.scene.add(blackMesh, whiteMesh);
     }
 
-    // Parking bays (1, 4, 2, 3) sharing seamless top white surface with inner_branch
+    // 4 Parking bays (1, 4, 2, 3) on south side of parking corridor; signs on north side facing south
     const bays = payload.track.parking_bays;
     if (bays.length > 0) {
       const bw = payload.track.parking_meta.border_width_m;
@@ -169,7 +169,6 @@ export class WorldScene {
       const yMin = Math.min(...bays.map((b) => b.y0_m));
       const yMax = Math.max(...bays.map((b) => b.y1_m));
 
-      // Black outer envelope around bay block
       const blackBlock = new THREE.Mesh(
         new THREE.PlaneGeometry((xMax - xMin) + 2 * bw, (yMax - yMin) + bw),
         new THREE.MeshBasicMaterial({ color: 0x0f172a, side: THREE.DoubleSide })
@@ -181,19 +180,17 @@ export class WorldScene {
       setLayerRecursive(blackBlock, LAYER_WORLD);
       this.scene.add(blackBlock);
 
-      // White bay interior extending 0.015 m into inner_branch to cover mouth border seamlessly
       const whiteBlock = new THREE.Mesh(
-        new THREE.PlaneGeometry(xMax - xMin, (yMax - yMin) + 0.015),
+        new THREE.PlaneGeometry(xMax - xMin, (yMax - yMin) + 0.018),
         new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide })
       );
       whiteBlock.rotation.x = -Math.PI / 2;
       whiteBlock.position.copy(
-        arena2dToYup(0.5 * (xMin + xMax), 0.5 * (yMin + yMax + 0.015), 0.003, this.arenaH)
+        arena2dToYup(0.5 * (xMin + xMax), 0.5 * (yMin + yMax + 0.018), 0.003, this.arenaH)
       );
       setLayerRecursive(whiteBlock, LAYER_WORLD);
       this.scene.add(whiteBlock);
 
-      // Thin black dividers between bays + numbered bay plates (1, 4, 2, 3)
       for (let i = 0; i < bays.length; i++) {
         const b = bays[i];
         if (i > 0) {
@@ -207,31 +204,91 @@ export class WorldScene {
           this.scene.add(div);
         }
 
-        // Numbered bay plate behind each bay (facing inner_branch, like V02)
         const signGrp = new THREE.Group();
         const post = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.006, 0.006, 0.06, 8),
+          new THREE.CylinderGeometry(0.006, 0.006, 0.05, 8),
           new THREE.MeshStandardMaterial({ color: 0x475569 })
         );
-        post.position.y = 0.03;
-        const tex = makeSignTexture(b.label, "bay");
+        post.position.y = 0.025;
         const board = new THREE.Mesh(
-          new THREE.BoxGeometry(0.11, 0.10, 0.012),
-          new THREE.MeshStandardMaterial({ map: tex })
+          new THREE.BoxGeometry(0.11, 0.095, 0.010),
+          new THREE.MeshStandardMaterial({ map: makeSignTexture(b.label, "bay") })
         );
-        board.position.y = 0.10;
+        board.position.y = 0.09;
         signGrp.add(post, board);
-        signGrp.position.copy(arena2dToYup(b.center_x_m, b.y0_m - 0.05, 0.0, this.arenaH));
+        const sy = b.sign_y_m ?? payload.track.parking_meta.sign_y_m ?? (b.y0_m - 0.05);
+        signGrp.position.copy(arena2dToYup(b.center_x_m, sy, 0.0, this.arenaH));
         setLayerRecursive(signGrp, LAYER_WORLD);
         this.scene.add(signGrp);
       }
+    }
+
+    // Side bays (A, B) opening west onto inner vertical corridor (F14 #096 / #218)
+    const sbays = payload.track.side_bays ?? [];
+    if (sbays.length > 0) {
+      const sbw = payload.track.side_bays_meta?.border_width_m ?? 0.015;
+      const divW = payload.track.side_bays_meta?.divider_width_m ?? 0.006;
+      const xMin = Math.min(...sbays.map((s) => s.x0_m));
+      const xMax = Math.max(...sbays.map((s) => s.x1_m));
+      const yMin = Math.min(...sbays.map((s) => s.y0_m));
+      const yMax = Math.max(...sbays.map((s) => s.y1_m));
+
+      const blackSide = new THREE.Mesh(
+        new THREE.PlaneGeometry((xMax - xMin) + sbw, (yMax - yMin) + 2 * sbw),
+        new THREE.MeshBasicMaterial({ color: 0x0f172a, side: THREE.DoubleSide })
+      );
+      blackSide.rotation.x = -Math.PI / 2;
+      blackSide.position.copy(
+        arena2dToYup(0.5 * (xMin + xMax + sbw), 0.5 * (yMin + yMax), 0.0015, this.arenaH)
+      );
+      setLayerRecursive(blackSide, LAYER_WORLD);
+      this.scene.add(blackSide);
+
+      const whiteSide = new THREE.Mesh(
+        new THREE.PlaneGeometry((xMax - xMin) + 0.018, yMax - yMin),
+        new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide })
+      );
+      whiteSide.rotation.x = -Math.PI / 2;
+      whiteSide.position.copy(
+        arena2dToYup(0.5 * (xMin - 0.018 + xMax), 0.5 * (yMin + yMax), 0.003, this.arenaH)
+      );
+      setLayerRecursive(whiteSide, LAYER_WORLD);
+      this.scene.add(whiteSide);
+
+      for (let i = 1; i < sbays.length; i++) {
+        const sb = sbays[i];
+        const div = new THREE.Mesh(
+          new THREE.PlaneGeometry(sb.depth_m, divW),
+          new THREE.MeshBasicMaterial({ color: 0x0f172a, side: THREE.DoubleSide })
+        );
+        div.rotation.x = -Math.PI / 2;
+        div.position.copy(arena2dToYup(0.5 * (sb.x0_m + sb.x1_m), sb.y0_m, 0.004, this.arenaH));
+        setLayerRecursive(div, LAYER_WORLD);
+        this.scene.add(div);
+      }
+
+      const signPos = payload.track.side_bays_meta?.sign_pos_m ?? [xMax + 0.05, 0.5 * (yMin + yMax)];
+      const abGrp = new THREE.Group();
+      const post = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.006, 0.006, 0.05, 8),
+        new THREE.MeshStandardMaterial({ color: 0x475569 })
+      );
+      post.position.y = 0.025;
+      const board = new THREE.Mesh(
+        new THREE.BoxGeometry(0.010, 0.095, 0.13),
+        new THREE.MeshStandardMaterial({ map: makeSignTexture("A B", "ab") })
+      );
+      board.position.y = 0.09;
+      abGrp.add(post, board);
+      abGrp.position.copy(arena2dToYup(signPos[0], signPos[1], 0.0, this.arenaH));
+      setLayerRecursive(abGrp, LAYER_WORLD);
+      this.scene.add(abGrp);
     }
   }
 
   private buildMarkingsAndPlaceholders(payload: TrackPayload): void {
     const { markings } = payload.track;
 
-    // Black directional arrows on road surface (V02/F14 style)
     const arrowShape = new THREE.Shape();
     arrowShape.moveTo(-0.045, -0.007);
     arrowShape.lineTo(0.018, -0.007);
@@ -253,7 +310,31 @@ export class WorldScene {
       this.scene.add(m);
     }
 
-    // Start/finish checkerboard
+    // Fog entrance/exit gate lines + dark side pillars (F14 #012 / #060, V02 02:30)
+    for (const fg of markings.fog_gates ?? []) {
+      const grp = new THREE.Group();
+      const bar = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.020, fg.width_m),
+        new THREE.MeshBasicMaterial({ color: 0x0f172a, side: THREE.DoubleSide })
+      );
+      bar.rotation.x = -Math.PI / 2;
+      bar.position.y = 0.0042;
+      grp.add(bar);
+
+      const pilGeo = new THREE.BoxGeometry(0.025, 0.11, 0.025);
+      const pilMat = new THREE.MeshStandardMaterial({ color: 0x1e293b });
+      const pL = new THREE.Mesh(pilGeo, pilMat);
+      pL.position.set(0, 0.055, -fg.width_m * 0.5 - 0.025);
+      const pR = new THREE.Mesh(pilGeo, pilMat);
+      pR.position.set(0, 0.055, fg.width_m * 0.5 + 0.025);
+      grp.add(pL, pR);
+
+      grp.position.copy(arena2dToYup(fg.x_m, fg.y_m, 0.0, this.arenaH));
+      grp.rotation.y = fg.yaw_rad;
+      setLayerRecursive(grp, LAYER_WORLD);
+      this.scene.add(grp);
+    }
+
     if (markings.start_finish) {
       const sf = markings.start_finish;
       const grp = new THREE.Group();
@@ -284,7 +365,6 @@ export class WorldScene {
       this.scene.add(grp);
     }
 
-    // Crosswalk stripes
     if (markings.crosswalk) {
       const cw = markings.crosswalk;
       const grp = new THREE.Group();
@@ -305,30 +385,28 @@ export class WorldScene {
       this.scene.add(grp);
     }
 
-    // QR and red sign topological placeholders (V01 / V02)
     for (const sm of markings.sign_markers ?? []) {
       const grp = new THREE.Group();
       const post = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.007, 0.007, 0.09, 8),
+        new THREE.CylinderGeometry(0.007, 0.007, 0.08, 8),
         new THREE.MeshStandardMaterial({ color: 0x475569 })
       );
-      post.position.y = 0.045;
+      post.position.y = 0.04;
       const mode = sm.kind === "red_sign_placeholder" ? "red" : "qr";
       const board = new THREE.Mesh(
-        new THREE.BoxGeometry(0.012, 0.10, 0.10),
+        new THREE.BoxGeometry(0.10, 0.10, 0.012),
         new THREE.MeshStandardMaterial({ map: makeSignTexture("", mode) })
       );
-      board.position.y = 0.135;
-      board.rotation.y = Math.PI / 2;
+      board.position.y = 0.125;
       grp.add(post, board);
       grp.position.copy(arena2dToYup(sm.x_m, sm.y_m, 0.0, this.arenaH));
+      grp.rotation.y = sm.yaw_rad ?? 0.0;
       setLayerRecursive(grp, LAYER_WORLD);
       this.scene.add(grp);
     }
   }
 
   private buildReferenceOverlays(payload: TrackPayload): void {
-    // 1. Centerlines
     for (const road of payload.track.roads) {
       const pts3 = road.points.map((p) => arena2dToYup(p.x, p.y, 0.006, this.arenaH));
       const line = new THREE.Line(
@@ -340,7 +418,6 @@ export class WorldScene {
     setLayerRecursive(this.centerlinesGroup, LAYER_GLOBAL_ONLY);
     this.scene.add(this.centerlinesGroup);
 
-    // 2. Zone hints (Fog, QR, Parking, Bump reference regions)
     for (const zh of payload.track.zone_hints) {
       const [x0, y0, x1, y1] = zh.rect_m;
       const box = new THREE.Box3Helper(
@@ -355,7 +432,6 @@ export class WorldScene {
     setLayerRecursive(this.zoneHintsGroup, LAYER_GLOBAL_ONLY);
     this.scene.add(this.zoneHintsGroup);
 
-    // 3. 0.5m coordinate grid
     const w = payload.track.arena.inner_width_m;
     const h = payload.track.arena.inner_height_m;
     const gridPts: THREE.Vector3[] = [];

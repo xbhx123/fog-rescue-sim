@@ -29,6 +29,21 @@ export interface ParkingBay {
   y0_m: number;
   y1_m: number;
   y_open_m: number;
+  sign_y_m?: number;
+  center_x_m: number;
+  center_y_m: number;
+  width_m: number;
+  depth_m: number;
+}
+
+export interface SideBay {
+  id: string;
+  label: string;
+  x0_m: number;
+  x1_m: number;
+  y0_m: number;
+  y1_m: number;
+  x_open_m: number;
   center_x_m: number;
   center_y_m: number;
   width_m: number;
@@ -68,9 +83,17 @@ export interface TrackPayload {
     parking_meta: {
       border_width_m: number;
       divider_width_m: number;
+      sign_y_m?: number;
+    };
+    side_bays?: SideBay[];
+    side_bays_meta?: {
+      border_width_m?: number;
+      divider_width_m?: number;
+      sign_pos_m?: [number, number];
     };
     markings: {
       arrows: Array<{ x_m: number; y_m: number; yaw_rad: number }>;
+      fog_gates?: Array<{ x_m: number; y_m: number; width_m: number; yaw_rad: number; label: string }>;
       start_finish?: {
         x_m: number;
         y_m: number;
@@ -90,6 +113,7 @@ export interface TrackPayload {
         kind: string;
         x_m: number;
         y_m: number;
+        yaw_rad?: number;
         label: string;
       }>;
     };
@@ -103,6 +127,7 @@ export interface TrackPayload {
     min_road_width_m: number;
     min_curve_radius_m: number | null;
     bay_count: number;
+    side_bay_count?: number;
   };
 }
 

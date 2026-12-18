@@ -184,6 +184,7 @@ class TrackSampler:
         bw = float(bcfg["bay_width_m"])
         bd = float(bcfg["bay_depth_m"])
         direction = float(bcfg.get("extend_dir_y", -1))
+        sign_y = float(bcfg.get("sign_y_m", y_open + direction * bd - 0.05))
         for idx, bay_label in enumerate(bcfg["labels"]):
             x0 = bx0 + idx * bw
             x1 = x0 + bw
@@ -198,12 +199,42 @@ class TrackSampler:
                     "y0_m": round(y0, 4),
                     "y1_m": round(y1, 4),
                     "y_open_m": round(y_open, 4),
+                    "sign_y_m": round(sign_y, 4),
                     "center_x_m": round(0.5 * (x0 + x1), 4),
                     "center_y_m": round(0.5 * (y0 + y1), 4),
                     "width_m": bw,
                     "depth_m": bd,
                 }
             )
+
+        side_bays_out: list[dict[str, Any]] = []
+        scfg = raw.get("side_bays")
+        if scfg:
+            sx_open = float(scfg["x_open_m"])
+            sy0 = float(scfg["y_start_m"])
+            sbw = float(scfg["bay_width_m"])
+            sbd = float(scfg["bay_depth_m"])
+            sdir = float(scfg.get("extend_dir_x", 1))
+            for idx, s_label in enumerate(scfg["labels"]):
+                y0 = sy0 + idx * sbw
+                y1 = y0 + sbw
+                x_far = sx_open + sdir * sbd
+                x0, x1 = min(sx_open, x_far), max(sx_open, x_far)
+                side_bays_out.append(
+                    {
+                        "id": f"side_bay_{s_label}",
+                        "label": str(s_label),
+                        "x0_m": round(x0, 4),
+                        "x1_m": round(x1, 4),
+                        "y0_m": round(y0, 4),
+                        "y1_m": round(y1, 4),
+                        "x_open_m": round(sx_open, 4),
+                        "center_x_m": round(0.5 * (x0 + x1), 4),
+                        "center_y_m": round(0.5 * (y0 + y1), 4),
+                        "width_m": sbw,
+                        "depth_m": sbd,
+                    }
+                )
 
         return {
             "schema_version": raw["schema_version"],
@@ -213,6 +244,8 @@ class TrackSampler:
             "roads": roads_out,
             "parking_bays": bays_out,
             "parking_meta": bcfg,
+            "side_bays": side_bays_out,
+            "side_bays_meta": scfg or {},
             "markings": raw.get("markings", {}),
             "zone_hints": raw.get("zone_hints", []),
             "spawn_points": raw.get("spawn_points", []),
@@ -273,6 +306,18 @@ def validate_track_topology(
             if ox > 1e-4 and oy > 1e-4:
                 errors.append(f"Bays {b['id']} and {b2['id']} overlap")
 
+    side_bays = sampled.get("side_bays", [])
+    sb_bw = float(sampled.get("side_bays_meta", {}).get("border_width_m", 0.015))
+    for i, sb in enumerate(side_bays):
+        if sb["x0_m"] - sb_bw < 0.0 or sb["x1_m"] + sb_bw > w or sb["y0_m"] - sb_bw < 0.0 or sb["y1_m"] + sb_bw > h:
+            errors.append(f"Side bay {sb['id']} exceeds arena inner bounds")
+        for j in range(i + 1, len(side_bays)):
+            sb2 = side_bays[j]
+            ox = min(sb["x1_m"], sb2["x1_m"]) - max(sb["x0_m"], sb2["x0_m"])
+            oy = min(sb["y1_m"], sb2["y1_m"]) - max(sb["y0_m"], sb2["y0_m"])
+            if ox > 1e-4 and oy > 1e-4:
+                errors.append(f"Side bays {sb['id']} and {sb2['id']} overlap")
+
     return {
         "valid": len(errors) == 0,
         "errors": errors,
@@ -285,6 +330,7 @@ def validate_track_topology(
         "min_road_width_m": round(min_width, 4),
         "min_curve_radius_m": round(min_radius, 4) if min_radius < float("inf") else None,
         "bay_count": len(bays),
+        "side_bay_count": len(side_bays),
     }
 
 
