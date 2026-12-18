@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { arena2dToYup } from "../coords";
-import type { RoadDef, TrackPayload, VehicleStateFrame } from "../types";
+import type { DemoRoutePt, RoadDef, TrackPayload, VehicleStateFrame } from "../types";
 
 export const LAYER_WORLD = 0;
 export const LAYER_GLOBAL_ONLY = 1;
@@ -10,6 +10,22 @@ function setLayerRecursive(obj: THREE.Object3D, layer: number): void {
   obj.traverse((child) => {
     child.layers.set(layer);
   });
+}
+
+function makeFogTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext("2d")!;
+  const grad = ctx.createRadialGradient(64, 64, 4, 64, 64, 62);
+  grad.addColorStop(0.0, "rgba(255, 255, 255, 0.85)");
+  grad.addColorStop(0.45, "rgba(245, 250, 255, 0.50)");
+  grad.addColorStop(1.0, "rgba(245, 250, 255, 0.0)");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 128, 128);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
 }
 
 function makeSignTexture(text: string, mode: "bay" | "qr" | "red" | "ab"): THREE.CanvasTexture {
@@ -70,6 +86,10 @@ export class WorldScene {
   private readonly zoneHintsGroup = new THREE.Group();
   private readonly centerlinesGroup = new THREE.Group();
   private readonly gridGroup = new THREE.Group();
+  private readonly fogCloudGroup = new THREE.Group();
+  private readonly trailPoints: THREE.Vector3[] = [];
+  private readonly trailLine: THREE.Line;
+  private readonly demoRouteLine: THREE.Line;
 
   constructor(payload: TrackPayload) {
     const arena = payload.track.arena;
@@ -85,8 +105,35 @@ export class WorldScene {
     this.buildArena(payload);
     this.buildTwoLayerRoadNetwork(payload);
     this.buildMarkingsAndPlaceholders(payload);
+    this.buildVolumetricFogClouds(payload);
     this.buildReferenceOverlays(payload);
     this.buildCar();
+
+    // Live green vehicle trail (Layer 1)
+    this.trailLine = new THREE.Line(
+      new THREE.BufferGeometry(),
+      new THREE.LineBasicMaterial({ color: 0x10b981 })
+    );
+    this.trailLine.layers.set(LAYER_GLOBAL_ONLY);
+    this.scene.add(this.trailLine);
+
+    // Planned demo route preview (Layer 1)
+    this.demoRouteLine = new THREE.Line(
+      new THREE.BufferGeometry(),
+      new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.55 })
+    );
+    this.demoRouteLine.layers.set(LAYER_GLOBAL_ONLY);
+    this.demoRouteLine.visible = false;
+    this.scene.add(this.demoRouteLine);
+    if (payload.demo_route) {
+      this.setDemoRoute(payload.demo_route);
+    }
+  }
+
+  public setDemoRoute(pts: DemoRoutePt[]): void {
+    const vecs = pts.map((p) => arena2dToYup(p.x, p.y, 0.0065, this.arenaH));
+    this.demoRouteLine.geometry.dispose();
+    this.demoRouteLine.geometry = new THREE.BufferGeometry().setFromPoints(vecs);
   }
 
   private buildArena(payload: TrackPayload): void {
@@ -146,8 +193,7 @@ export class WorldScene {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
     geo.computeVertexNormals();
-    const mat = new THREE.MeshBasicMaterial({ color: colorHex, side: THREE.DoubleSide });
-    return new THREE.Mesh(geo, mat);
+    return new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: colorHex, side: THREE.DoubleSide }));
   }
 
   private buildTwoLayerRoadNetwork(payload: TrackPayload): void {
@@ -159,7 +205,6 @@ export class WorldScene {
       this.scene.add(blackMesh, whiteMesh);
     }
 
-    // 4 Parking bays (1, 4, 2, 3) on south side of parking corridor; signs on north side facing south
     const bays = payload.track.parking_bays;
     if (bays.length > 0) {
       const bw = payload.track.parking_meta.border_width_m;
@@ -223,7 +268,6 @@ export class WorldScene {
       }
     }
 
-    // Side bays (A, B) opening west onto inner vertical corridor (F14 #096 / #218)
     const sbays = payload.track.side_bays ?? [];
     if (sbays.length > 0) {
       const sbw = payload.track.side_bays_meta?.border_width_m ?? 0.015;
@@ -310,7 +354,6 @@ export class WorldScene {
       this.scene.add(m);
     }
 
-    // Fog entrance/exit gate lines + dark side pillars (F14 #012 / #060, V02 02:30)
     for (const fg of markings.fog_gates ?? []) {
       const grp = new THREE.Group();
       const bar = new THREE.Mesh(
@@ -406,6 +449,33 @@ export class WorldScene {
     }
   }
 
+  private buildVolumetricFogClouds(payload: TrackPayload): void {
+    const fogZone = payload.track.zone_hints.find((z) => z.id === "zone_1_fog");
+    if (!fogZone) return;
+    const [x0, y0, x1, y1] = fogZone.rect_m;
+    const fogTex = makeFogTexture();
+    const spriteMat = new THREE.SpriteMaterial({
+      map: fogTex,
+      transparent: true,
+      opacity: 0.72,
+      depthWrite: false,
+    });
+    const nx = 9;
+    const ny = 2;
+    for (let ix = 0; ix < nx; ix++) {
+      for (let iy = 0; iy < ny; iy++) {
+        const fx = x0 + 0.08 + (ix / Math.max(1, nx - 1)) * (x1 - x0 - 0.16);
+        const fy = y0 + 0.10 + (iy / Math.max(1, ny - 1)) * (y1 - y0 - 0.20);
+        const sp = new THREE.Sprite(spriteMat);
+        sp.position.copy(arena2dToYup(fx, fy, 0.11 + (ix % 2) * 0.04, this.arenaH));
+        sp.scale.set(0.46, 0.28, 1.0);
+        this.fogCloudGroup.add(sp);
+      }
+    }
+    setLayerRecursive(this.fogCloudGroup, LAYER_WORLD);
+    this.scene.add(this.fogCloudGroup);
+  }
+
   private buildReferenceOverlays(payload: TrackPayload): void {
     for (const road of payload.track.roads) {
       const pts3 = road.points.map((p) => arena2dToYup(p.x, p.y, 0.006, this.arenaH));
@@ -494,17 +564,38 @@ export class WorldScene {
     this.scene.add(this.carGroup);
   }
 
-  public setOverlays(opts: { showZoneHints: boolean; showCenterlines: boolean; showGrid: boolean }): void {
+  public setOverlays(opts: {
+    showZoneHints: boolean;
+    showCenterlines: boolean;
+    showGrid: boolean;
+    showDemoRoute: boolean;
+  }): void {
     this.zoneHintsGroup.visible = opts.showZoneHints;
     this.centerlinesGroup.visible = opts.showCenterlines;
     this.gridGroup.visible = opts.showGrid;
+    this.demoRouteLine.visible = opts.showDemoRoute;
   }
 
   public updateFromFrame(frame: VehicleStateFrame): void {
+    this.fogCloudGroup.visible = frame.fog_enabled;
     this.carGroup.position.set(frame.x_3d, 0.0, frame.z_3d);
     this.carGroup.rotation.y = frame.yaw_rad;
     const steerRad = THREE.MathUtils.degToRad(frame.steer_deg);
     this.flWheel.rotation.y = steerRad;
     this.frWheel.rotation.y = steerRad;
+
+    if (frame.step === 0) {
+      this.trailPoints.length = 0;
+    }
+    const p3 = new THREE.Vector3(frame.x_3d, 0.008, frame.z_3d);
+    if (
+      this.trailPoints.length === 0 ||
+      this.trailPoints[this.trailPoints.length - 1].distanceToSquared(p3) > 0.00025
+    ) {
+      this.trailPoints.push(p3);
+      if (this.trailPoints.length > 3000) this.trailPoints.shift();
+      this.trailLine.geometry.dispose();
+      this.trailLine.geometry = new THREE.BufferGeometry().setFromPoints(this.trailPoints);
+    }
   }
 }

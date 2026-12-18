@@ -72,13 +72,13 @@ body {
   border-radius: 8px;
   padding: 8px 12px;
   margin-bottom: 10px;
-  gap: 16px;
+  gap: 14px;
 }
 
 .cfg-item {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
 }
 
 .hint {
@@ -92,7 +92,7 @@ select {
   color: #f9fafb;
   border: 1px solid #374151;
   border-radius: 6px;
-  padding: 5px 11px;
+  padding: 5px 10px;
   cursor: pointer;
   font-size: 12.5px;
 }
@@ -150,6 +150,7 @@ button:hover {
 }
 
 .fpv-wrap {
+  position: relative;
   border-radius: 6px;
   overflow: hidden;
   border: 1px solid #1e293b;
@@ -160,6 +161,55 @@ button:hover {
   width: 100%;
   height: auto;
   display: block;
+}
+
+.fog-overlay {
+  position: absolute;
+  inset: 0;
+  background: #f1f6fa;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.dwell-hud {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  padding: 6px 18px 8px;
+  background: rgba(15, 23, 42, 0.55);
+  border-radius: 6px;
+  pointer-events: none;
+  min-width: 140px;
+}
+
+.dwell-title {
+  font-size: 11px;
+  color: #cbd5e1;
+  letter-spacing: 1px;
+}
+
+.dwell-value {
+  font-size: 20px;
+  font-weight: 700;
+  color: #ffffff;
+  margin: 2px 0 4px;
+}
+
+.dwell-value.done {
+  color: #4ade80;
+}
+
+.dwell-bar {
+  height: 3px;
+  width: 100%;
+  background: #38bdf8;
+  border-radius: 2px;
+}
+
+.dwell-bar.done {
+  background: #22c55e;
 }
 
 .sliders {
@@ -179,7 +229,7 @@ button:hover {
 
 .telemetry-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
   gap: 8px;
   margin-top: 10px;
 }
@@ -197,7 +247,7 @@ button:hover {
 }
 
 .kpi .v {
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 700;
   font-family: "Maple Mono CN", monospace;
   margin-top: 2px;

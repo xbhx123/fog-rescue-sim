@@ -65,6 +65,13 @@ export interface SpawnPoint {
   yaw_rad: number;
 }
 
+export interface DemoRoutePt {
+  s: number;
+  x: number;
+  y: number;
+  stage: string;
+}
+
 export interface TrackPayload {
   track: {
     track_id: string;
@@ -129,12 +136,21 @@ export interface TrackPayload {
     bay_count: number;
     side_bay_count?: number;
   };
+  demo_route?: DemoRoutePt[];
+}
+
+export interface AgentMeta {
+  agent_id: string;
+  display_name: string;
+  description: string;
 }
 
 export interface VehicleStateFrame {
   step: number;
   running: boolean;
   time_s: number;
+  agent_id: string;
+  target_bay: string;
   spawn_id: string;
   x_m: number;
   y_m: number;
@@ -148,6 +164,12 @@ export interface VehicleStateFrame {
   in_bounds: boolean;
   current_zone: string;
   active_road_id: string;
+  demo_stage: string;
+  demo_progress_pct: number;
+  dwell_status: "none" | "counting" | "completed";
+  dwell_remaining_s: number;
+  fog_alpha: number;
+  fog_enabled: boolean;
 }
 
 export interface CameraConfig {

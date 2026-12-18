@@ -45,7 +45,7 @@
   ],
   "parking_bays": {
     "labels": ["1", "4", "2", "3"],
-    "x_start_m": 0.82,
+    "x_start_m": 0.66,
     "y_open_m": 1.49,
     "extend_dir_y": -1,
     "bay_width_m": 0.26,
@@ -120,7 +120,7 @@
     {
       "id": "zone_3_parking",
       "label": "③ 车位区 1-4-2-3 & A-B (F14 #218-#278 / V02)",
-      "rect_m": [0.78, 1.12, 1.90, 1.96],
+      "rect_m": [0.62, 1.12, 1.74, 1.96],
       "color": "#22c55e"
     },
     {
@@ -136,6 +136,6 @@
     {"id": "left_branch_entry", "label": "左直道内支路分岔口 (F14 #186 / V02 02:08)", "x_m": 0.24, "y_m": 0.52, "yaw_rad": 1.5708},
     {"id": "inner_vertical_ab", "label": "内右竖道 A B 旁 (F14 #218)", "x_m": 2.18, "y_m": 0.96, "yaw_rad": 1.5708},
     {"id": "parking_corridor_west", "label": "车位通道向西 3→2→4→1 (F14 #236)", "x_m": 1.96, "y_m": 1.66, "yaw_rad": 3.1416},
-    {"id": "parked_bay_4", "label": "车位 4 朝南停靠远望红牌+QR (F14 #278 / V01 00:34)", "x_m": 1.13, "y_m": 1.32, "yaw_rad": -1.5708}
+    {"id": "parked_bay_4", "label": "车位 4 朝南停靠远望红牌+QR (F14 #278 / V01 00:34)", "x_m": 1.05, "y_m": 1.32, "yaw_rad": -1.5708}
   ]
 }

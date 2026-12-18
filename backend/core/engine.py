@@ -1,12 +1,12 @@
-"""Clean 50 Hz simulation engine focused on track topology inspection and manual driving."""
+"""50 Hz simulation engine supporting video-aligned DemoAutopilotAgent & ManualKeyboardAgent."""
 
 from __future__ import annotations
 
 import math
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
-from backend.agents import ManualKeyboardAgent
+from backend.agents import DemoAutopilotAgent, ManualKeyboardAgent, create_agent
 from backend.core.vehicle import AckermannVehicle, VehicleParams
 from backend.schema.coords import arena2d_to_yup3d
 from backend.schema.models import ManualInput, VehicleStateFrame
@@ -14,47 +14,94 @@ from backend.track import load_and_build_track
 
 
 class SimulationEngine:
-    """Drives AckermannVehicle over track_v1 topology and classifies active road/zone."""
+    """Drives AckermannVehicle over track_v1 with fog visibility and parking dwell HUD."""
 
-    def __init__(self, track_path: Path, dt_s: float = 0.02) -> None:
+    DWELL_TARGET_S = 2.0
+
+    def __init__(
+        self,
+        track_path: Path,
+        dt_s: float = 0.02,
+        agent_id: str = "demo_autopilot",
+        target_bay: str = "4",
+    ) -> None:
         self.track_path = track_path
         self.dt_s = dt_s
         self.track, self.validation = load_and_build_track(track_path)
         self.arena_w = float(self.track["arena"]["inner_width_m"])
         self.arena_h = float(self.track["arena"]["inner_height_m"])
 
-        self.agent = ManualKeyboardAgent()
+        self.agent_id = agent_id
+        self.target_bay = str(target_bay)
+        self.fog_enabled = True
         self.running = False
+
+        self.demo_agent = DemoAutopilotAgent()
+        self.manual_agent = ManualKeyboardAgent()
+        self.demo_route = self.demo_agent.build_route(self.track, self.target_bay)
+
         self.spawn_map: dict[str, dict[str, Any]] = {
             sp["id"]: sp for sp in self.track.get("spawn_points", [])
         }
-        default_spawn = self.track["spawn_points"][0]["id"] if self.track.get("spawn_points") else "origin"
-        self.vehicle = AckermannVehicle(x=0.36, y=1.45, yaw=1.5708, params=VehicleParams())
-        self.reset(default_spawn)
+        self.vehicle = AckermannVehicle(x=0.24, y=1.80, yaw=0.5 * math.pi, params=VehicleParams())
+        self.reset()
 
     def reload_track(self) -> None:
         self.track, self.validation = load_and_build_track(self.track_path)
         self.arena_w = float(self.track["arena"]["inner_width_m"])
         self.arena_h = float(self.track["arena"]["inner_height_m"])
         self.spawn_map = {sp["id"]: sp for sp in self.track.get("spawn_points", [])}
+        self.demo_route = self.demo_agent.build_route(self.track, self.target_bay)
+
+    def select_agent(self, agent_id: str) -> VehicleStateFrame:
+        create_agent(agent_id)  # validate existence in registry
+        self.agent_id = agent_id
+        self.running = False
+        return self.reset()
+
+    def set_target_bay(self, bay_label: str) -> VehicleStateFrame:
+        valid_labels = {str(b["label"]) for b in self.track["parking_bays"]}
+        if str(bay_label) not in valid_labels:
+            raise KeyError(f"Unknown parking bay: {bay_label}")
+        self.target_bay = str(bay_label)
+        self.demo_route = self.demo_agent.build_route(self.track, self.target_bay)
+        self.running = False
+        return self.reset()
+
+    def set_fog_enabled(self, enabled: bool) -> VehicleStateFrame:
+        self.fog_enabled = bool(enabled)
+        self.last_frame = self._build_frame()
+        return self.last_frame
 
     def reset(self, spawn_id: str | None = None) -> VehicleStateFrame:
         self.step_count = 0
         self.time_s = 0.0
-        self.agent.reset()
+        self.dwell_elapsed_s = 0.0
+        self.dwell_status: Literal["none", "counting", "completed"] = "none"
+        self.demo_stage = "准备就绪"
+        self.demo_progress_pct = 0.0
+        self.demo_agent.reset()
+        self.manual_agent.reset()
 
         if spawn_id and spawn_id in self.spawn_map:
             self.active_spawn_id = spawn_id
             sp = self.spawn_map[spawn_id]
             x0, y0, yaw0 = float(sp["x_m"]), float(sp["y_m"]), float(sp["yaw_rad"])
-        elif hasattr(self, "active_spawn_id") and self.active_spawn_id in self.spawn_map:
-            sp = self.spawn_map[self.active_spawn_id]
-            x0, y0, yaw0 = float(sp["x_m"]), float(sp["y_m"]), float(sp["yaw_rad"])
+            init_v = 0.0
+        elif self.agent_id == "demo_autopilot" and len(self.demo_route) >= 2:
+            self.active_spawn_id = "demo_start"
+            p0, p1 = self.demo_route[0], self.demo_route[1]
+            x0, y0 = float(p0["x"]), float(p0["y"])
+            yaw0 = math.atan2(p1["y"] - y0, p1["x"] - x0)
+            init_v = 0.35
+            self.demo_stage = p0["stage"]
         else:
-            self.active_spawn_id = "default"
-            x0, y0, yaw0 = 0.36, 1.45, 1.5708
+            default_sp = self.track["spawn_points"][0]
+            self.active_spawn_id = default_sp["id"]
+            x0, y0, yaw0 = float(default_sp["x_m"]), float(default_sp["y_m"]), float(default_sp["yaw_rad"])
+            init_v = 0.0
 
-        self.vehicle = AckermannVehicle(x=x0, y=y0, yaw=yaw0, v=0.0, steer=0.0, params=VehicleParams())
+        self.vehicle = AckermannVehicle(x=x0, y=y0, yaw=yaw0, v=init_v, steer=0.0, params=VehicleParams())
         self.last_frame = self._build_frame()
         return self.last_frame
 
@@ -64,10 +111,28 @@ class SimulationEngine:
         return self.reset(spawn_id)
 
     def set_manual_input(self, manual: ManualInput) -> None:
-        self.agent.set_input(manual)
+        self.manual_agent.set_input(manual)
+
+    def _compute_fog_alpha(self, x: float, y: float) -> float:
+        if not self.fog_enabled:
+            return 0.0
+        fog_zone = next(
+            (z for z in self.track.get("zone_hints", []) if z["id"] == "zone_1_fog"),
+            None,
+        )
+        if not fog_zone:
+            return 0.0
+        x0, y0, x1, y1 = fog_zone["rect_m"]
+        if not (x0 - 0.12 <= x <= x1 + 0.12 and y0 <= y <= y1):
+            return 0.0
+        ramp = 0.24
+        tx = min((x - (x0 - 0.05)) / ramp, ((x1 + 0.05) - x) / ramp, 1.0)
+        ty = min((y - y0) / 0.08, (y1 - y) / 0.08, 1.0)
+        t = max(0.0, min(1.0, min(tx, ty)))
+        smooth = t * t * (3.0 - 2.0 * t)
+        return round(0.95 * smooth, 4)
 
     def _classify_location(self, x: float, y: float) -> tuple[str, str]:
-        """Return (active_road_id, current_zone)."""
         for bay in self.track["parking_bays"]:
             if bay["x0_m"] <= x <= bay["x1_m"] and bay["y0_m"] <= y <= bay["y1_m"]:
                 return bay["id"], f"停车位 {bay['label']}"
@@ -95,13 +160,33 @@ class SimulationEngine:
             return best_road, label
         return "off_road", "蓝底场外/非道路区域"
 
+    def _update_dwell(self, road_id: str, parked_flag: bool) -> None:
+        in_parking_bay = road_id.startswith("bay_")
+        if in_parking_bay and (parked_flag or abs(self.vehicle.v) < 0.04):
+            if self.dwell_status != "completed":
+                self.dwell_elapsed_s += self.dt_s
+                if self.dwell_elapsed_s >= self.DWELL_TARGET_S:
+                    self.dwell_status = "completed"
+                else:
+                    self.dwell_status = "counting"
+        elif not in_parking_bay:
+            self.dwell_elapsed_s = 0.0
+            self.dwell_status = "none"
+
     def _build_frame(self) -> VehicleStateFrame:
         x3d, y3d, z3d = arena2d_to_yup3d(self.vehicle.x, self.vehicle.y, 0.0, self.arena_h)
         road_id, zone = self._classify_location(self.vehicle.x, self.vehicle.y)
+        fog_alpha = self._compute_fog_alpha(self.vehicle.x, self.vehicle.y)
+        remaining = max(0.0, round(self.DWELL_TARGET_S - self.dwell_elapsed_s, 2))
+        if self.dwell_status == "completed":
+            remaining = 0.0
+
         return VehicleStateFrame(
             step=self.step_count,
             running=self.running,
             time_s=round(self.time_s, 4),
+            agent_id=self.agent_id,
+            target_bay=self.target_bay,
             spawn_id=self.active_spawn_id,
             x_m=round(self.vehicle.x, 4),
             y_m=round(self.vehicle.y, 4),
@@ -115,12 +200,34 @@ class SimulationEngine:
             in_bounds=self.vehicle.within_bounds(self.arena_w, self.arena_h),
             current_zone=zone,
             active_road_id=road_id,
+            demo_stage=self.demo_stage,
+            demo_progress_pct=self.demo_progress_pct,
+            dwell_status=self.dwell_status,
+            dwell_remaining_s=remaining,
+            fog_alpha=fog_alpha,
+            fog_enabled=self.fog_enabled,
         )
 
     def step(self) -> VehicleStateFrame:
-        cmd = self.agent.step(self.dt_s)
+        parked_flag = False
+        if self.agent_id == "demo_autopilot":
+            cmd, stage, pct, parked_flag = self.demo_agent.evaluate(
+                self.vehicle.x, self.vehicle.y, self.vehicle.yaw, self.dt_s
+            )
+            self.demo_stage = stage
+            self.demo_progress_pct = pct
+        else:
+            cmd = self.manual_agent.step(self.dt_s)
+            self.demo_stage = "手动试驾"
+
         self.vehicle.step(cmd.target_v_mps, cmd.target_steer_rad, self.dt_s)
         self.step_count += 1
         self.time_s = round(self.step_count * self.dt_s, 4)
+
+        road_id, _ = self._classify_location(self.vehicle.x, self.vehicle.y)
+        self._update_dwell(road_id, parked_flag)
+        if self.dwell_status == "completed" and self.agent_id == "demo_autopilot":
+            self.running = False
+
         self.last_frame = self._build_frame()
         return self.last_frame

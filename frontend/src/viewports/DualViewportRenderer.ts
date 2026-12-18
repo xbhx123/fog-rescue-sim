@@ -11,21 +11,24 @@ export class DualViewportRenderer {
   private readonly fpvCam: THREE.PerspectiveCamera;
   private readonly controls: OrbitControls;
   private readonly globalCanvas: HTMLCanvasElement;
+  private readonly fogOverlayEl: HTMLElement | null;
   private readonly world: WorldScene;
   private readonly arenaW: number;
   private readonly arenaH: number;
   private topViewMode = false;
-  private camCfg: CameraConfig = { camHeightM: 0.11, fovDeg: 78, pitchDeg: -3 };
+  private camCfg: CameraConfig = { camHeightM: 0.105, fovDeg: 68, pitchDeg: -1 };
 
   constructor(
     world: WorldScene,
     globalCanvas: HTMLCanvasElement,
     fpvCanvas: HTMLCanvasElement,
+    fogOverlayEl: HTMLElement | null,
     arenaW = 3.2,
     arenaH = 2.4
   ) {
     this.world = world;
     this.globalCanvas = globalCanvas;
+    this.fogOverlayEl = fogOverlayEl;
     this.arenaW = arenaW;
     this.arenaH = arenaH;
 
@@ -87,7 +90,6 @@ export class DualViewportRenderer {
     this.perspCam.aspect = aspect;
     this.perspCam.updateProjectionMatrix();
 
-    // Fit 3.40 x 2.60 m inside orthographic frustum
     const halfH = Math.max(1.38, 1.80 / aspect);
     const halfW = halfH * aspect;
     this.orthoCam.left = -halfW;
@@ -98,6 +100,8 @@ export class DualViewportRenderer {
   }
 
   public render(frame: VehicleStateFrame | null): void {
+    // Global view always renders clear (no fog occlusion)
+    this.world.scene.fog = null;
     if (this.topViewMode) {
       this.globalRenderer.render(this.world.scene, this.orthoCam);
     } else {
@@ -120,6 +124,20 @@ export class DualViewportRenderer {
     this.fpvCam.position.set(camX, camY, camZ);
     this.fpvCam.up.set(0, 1, 0);
     this.fpvCam.lookAt(camX + lookDist * fx, lookY, camZ + lookDist * fz);
+
+    // Apply Three.js FogExp2 + screen whiteout overlay ONLY during FPV render
+    if (frame.fog_enabled && frame.fog_alpha > 0.02) {
+      const density = 0.35 + frame.fog_alpha * 3.8;
+      this.world.scene.fog = new THREE.FogExp2(0xeef4f8, density);
+    } else {
+      this.world.scene.fog = null;
+    }
     this.fpvRenderer.render(this.world.scene, this.fpvCam);
+    this.world.scene.fog = null;
+
+    if (this.fogOverlayEl) {
+      const whiteOp = frame.fog_enabled ? Math.min(0.86, frame.fog_alpha * 0.88) : 0.0;
+      this.fogOverlayEl.style.opacity = String(whiteOp);
+    }
   }
 }
