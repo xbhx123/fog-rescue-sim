@@ -1,0 +1,367 @@
+{
+  "schema_version": "1.0.0",
+  "scene_id": "22_fog_lab",
+  "title": "第 22 届雾境驰援最小闭环实验场（工程假设样板）",
+  "coordinate_frame": {
+    "origin": "inner_bottom_left_of_yellow_border",
+    "axes": "+x right, +y up",
+    "unit": "m"
+  },
+  "arena": {
+    "surface_color": "blue",
+    "inner_width_m": 3.2,
+    "inner_height_m": 2.4,
+    "yellow_border_width_m": 0.05,
+    "outer_bounds_m": [
+      -0.05,
+      -0.05,
+      3.25,
+      2.45
+    ],
+    "outer_width_m": 3.3,
+    "outer_height_m": 2.5,
+    "status": "rule_written",
+    "sources": [
+      "A01",
+      "A05"
+    ]
+  },
+  "virtual_road": {
+    "status": "engineering_assumption",
+    "note": "未对 21 届赛道直接等比缩放（等比 0.60 会导致路宽仅 0.24 m < 0.30 m 车宽上限），按阿克曼扫掠重设为 0.50 m 宽。",
+    "shape": "stadium_oval",
+    "center_left_m": [
+      0.95,
+      1.2
+    ],
+    "center_right_m": [
+      2.25,
+      1.2
+    ],
+    "straight_length_m": 1.3,
+    "radius_inner_m": 0.33,
+    "radius_center_m": 0.58,
+    "radius_outer_m": 0.83,
+    "road_width_m": 0.5,
+    "margin_left_right_m": 0.12,
+    "margin_top_bottom_m": 0.37,
+    "closed_centerline_length_m": 6.244247,
+    "sample_csv": "scenes/22_fog_lab.csv",
+    "sample_count": 627
+  },
+  "fog_zones": [
+    {
+      "id": "fog_main_bottom",
+      "status": "engineering_assumption",
+      "outer_rect_m": [
+        1.18,
+        0.22,
+        2.12,
+        1.02
+      ],
+      "core_rect_m": [
+        1.36,
+        0.35,
+        1.94,
+        0.89
+      ],
+      "ramp_width_m": 0.18,
+      "max_fog_alpha": 0.98,
+      "affects_onboard_vision": true,
+      "affects_referee_view": false,
+      "affects_range_sensor": false,
+      "sources": [
+        "A01",
+        "V01"
+      ]
+    }
+  ],
+  "physical_obstacles": [
+    {
+      "id": "cyl_fog_1",
+      "kind": "cylinder",
+      "x_m": 1.68,
+      "y_m": 0.59,
+      "radius_m": 0.06,
+      "height_m": 0.3,
+      "collidable": true,
+      "range_detectable": true,
+      "in_fog_zone": true,
+      "status": "engineering_assumption",
+      "sources": [
+        "A01",
+        "A04"
+      ]
+    },
+    {
+      "id": "cyl_aux_2",
+      "kind": "cylinder",
+      "x_m": 1.55,
+      "y_m": 2.12,
+      "radius_m": 0.06,
+      "height_m": 0.3,
+      "collidable": true,
+      "range_detectable": true,
+      "in_fog_zone": false,
+      "status": "engineering_assumption",
+      "sources": [
+        "A01",
+        "A04"
+      ]
+    }
+  ],
+  "traversable_terrain": [
+    {
+      "id": "mound_1",
+      "kind": "low_mound",
+      "x_m": 2.24,
+      "y_m": 0.62,
+      "radius_m": 0.12,
+      "height_m": 0.015,
+      "traversable": true,
+      "collidable": false,
+      "imu_vibration_g": 0.18,
+      "sources": [
+        "A01",
+        "A04"
+      ]
+    },
+    {
+      "id": "mound_2",
+      "kind": "low_mound",
+      "x_m": 1.15,
+      "y_m": 1.78,
+      "radius_m": 0.11,
+      "height_m": 0.015,
+      "traversable": true,
+      "collidable": false,
+      "imu_vibration_g": 0.16,
+      "sources": [
+        "A01",
+        "A04"
+      ]
+    },
+    {
+      "id": "mound_3",
+      "kind": "low_mound",
+      "x_m": 0.38,
+      "y_m": 1.2,
+      "radius_m": 0.11,
+      "height_m": 0.015,
+      "traversable": true,
+      "collidable": false,
+      "imu_vibration_g": 0.16,
+      "sources": [
+        "A01",
+        "A04"
+      ]
+    },
+    {
+      "id": "grid_1",
+      "kind": "mesh_patch",
+      "rect_m": [
+        2.62,
+        1.02,
+        2.98,
+        1.38
+      ],
+      "traversable": true,
+      "collidable": false,
+      "imu_vibration_g": 0.24,
+      "sources": [
+        "A01",
+        "A04"
+      ]
+    }
+  ],
+  "task_placeholders": {
+    "status": "engineering_assumption",
+    "note": "仅作可开关几何占位与触发框架演示，不代表第 22 届最终任务位置与计分。",
+    "start_zone": {
+      "rect_m": [
+        0.65,
+        0.37,
+        1.05,
+        0.87
+      ],
+      "heading_rad": 0.0
+    },
+    "crosswalk_and_pedestrian": {
+      "enabled": true,
+      "crosswalk_rect_m": [
+        2.05,
+        1.53,
+        2.25,
+        2.03
+      ],
+      "pedestrian_trigger_x_m": 2.35
+    },
+    "dwell_zone": {
+      "enabled": true,
+      "rect_m": [
+        1.55,
+        1.58,
+        1.95,
+        1.98
+      ],
+      "target_dwell_s": 1.5
+    },
+    "sign_placeholders": [
+      {
+        "id": "sign_red_1",
+        "kind": "red_panel",
+        "x_m": 1.28,
+        "y_m": 0.94,
+        "yaw_rad": -1.57
+      },
+      {
+        "id": "sign_code_1",
+        "kind": "coded_panel",
+        "x_m": 2.2,
+        "y_m": 0.94,
+        "yaw_rad": -1.57
+      },
+      {
+        "id": "sign_num_1",
+        "kind": "numbered_arrow_panel",
+        "x_m": 2.38,
+        "y_m": 1.55,
+        "yaw_rad": 3.14
+      }
+    ]
+  },
+  "display_config": {
+    "panel_min_width_px": 720,
+    "panel_min_height_px": 1080,
+    "top_view": {
+      "width_px": 720,
+      "height_px": 540
+    },
+    "first_person": {
+      "width_px": 720,
+      "height_px": 540,
+      "fov_deg": 78.0,
+      "camera_height_m": 0.11
+    },
+    "display_delay_ms": 80,
+    "background_mode": "pure_synthetic"
+  },
+  "sensor_config": {
+    "tof_array": {
+      "mount_offset_x_m": 0.22,
+      "mount_offset_y_m": 0.0,
+      "fov_deg": 56.0,
+      "num_beams": 15,
+      "min_range_m": 0.03,
+      "max_range_m": 1.6,
+      "noise_std_m": 0.004
+    }
+  },
+  "xverse_objects": {
+    "status": "engineering_assumption",
+    "schema_ref": "X-Verse AR Engine 1.0.8 objects.json",
+    "objects": [
+      {
+        "name": "pedestrian_cross_1",
+        "kind": "pedestrian",
+        "type": "dynamic",
+        "ID": 2001,
+        "position": {
+          "x": 2.15,
+          "y": 0.0,
+          "z": 0.62
+        },
+        "world_2d": {
+          "x_m": 2.15,
+          "y_m": 1.78
+        },
+        "moveType": "PingPong",
+        "movePoints_2d": [
+          [
+            2.15,
+            1.5
+          ],
+          [
+            2.15,
+            2.06
+          ]
+        ],
+        "speed": 0.35,
+        "radius_m": 0.07,
+        "appearLaps": [
+          0,
+          1,
+          2
+        ],
+        "isActive": true
+      },
+      {
+        "name": "beginDoor_0",
+        "kind": "arch",
+        "type": "static",
+        "ID": 5001,
+        "position": {
+          "x": 0.85,
+          "y": 0.0,
+          "z": 1.78
+        },
+        "world_2d": {
+          "x_m": 0.85,
+          "y_m": 0.62
+        },
+        "yaw_rad": 0.0,
+        "moveType": "None",
+        "appearLaps": [
+          0,
+          1,
+          2
+        ],
+        "isActive": true
+      },
+      {
+        "name": "RoadSign_red_1",
+        "kind": "sign_red",
+        "type": "static",
+        "ID": 6001,
+        "position": {
+          "x": 1.28,
+          "y": 0.1,
+          "z": 1.46
+        },
+        "world_2d": {
+          "x_m": 1.28,
+          "y_m": 0.94
+        },
+        "yaw_rad": -1.57,
+        "moveType": "None",
+        "appearLaps": [
+          0,
+          1
+        ],
+        "isActive": true
+      },
+      {
+        "name": "RoadSign_code_1",
+        "kind": "sign_coded",
+        "type": "static",
+        "ID": 6002,
+        "position": {
+          "x": 2.2,
+          "y": 0.1,
+          "z": 1.46
+        },
+        "world_2d": {
+          "x_m": 2.2,
+          "y_m": 0.94
+        },
+        "yaw_rad": -1.57,
+        "moveType": "None",
+        "appearLaps": [
+          0,
+          1
+        ],
+        "isActive": true
+      }
+    ]
+  }
+}

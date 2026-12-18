@@ -1,0 +1,34 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Start Backend (FastAPI 8765)",
+      "type": "shell",
+      "command": "uv run uvicorn backend.bridge.server:app --reload --port 8765",
+      "isBackground": true,
+      "problemMatcher": []
+    },
+    {
+      "label": "Start Frontend (Vite 5173)",
+      "type": "shell",
+      "command": "pnpm --dir frontend dev",
+      "isBackground": true,
+      "problemMatcher": []
+    },
+    {
+      "label": "Run All Tests (pytest)",
+      "type": "shell",
+      "command": "uv run pytest -v",
+      "group": {
+        "kind": "test",
+        "isDefault": true
+      }
+    },
+    {
+      "label": "Build Frontend (tsc + vite)",
+      "type": "shell",
+      "command": "pnpm --dir frontend run build",
+      "group": "build"
+    }
+  ]
+}

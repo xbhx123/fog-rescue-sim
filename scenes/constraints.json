@@ -1,0 +1,438 @@
+{
+  "schema_version": "1.0.0",
+  "snapshot_date": "2026-12-18",
+  "competition": {
+    "session": "第 22 届全国大学生智能汽车竞赛（2027 赛季）",
+    "group_name": "雾境驰援",
+    "alias_in_general_rules": "雾镜驰援（龙芯）",
+    "general_rule_freeze_deadline": "2027-06-15",
+    "sources": [
+      "A01",
+      "A02",
+      "A03",
+      "A09"
+    ]
+  },
+  "evidence_levels": {
+    "rule_written": "专项细则或总规则当前编辑稿明确写出",
+    "qa_direction": "卓晴在答疑页的回复方向（非来信提案）",
+    "demo_observation": "官方或转示视频/动图画面中直接可见的事实",
+    "team_reported": "参赛队赛后开源仓库或技术文档自述（原件待核）",
+    "engineering_assumption": "本仿真包为闭环验证设定的可逆参数",
+    "open_p0": "决定技术路线的核心未决项",
+    "open_p1": "影响任务细节与计分的待定项"
+  },
+  "vehicle": {
+    "type": {
+      "value": "自制四轮阿克曼",
+      "status": "rule_written",
+      "sources": [
+        "A01"
+      ]
+    },
+    "max_team_members": {
+      "value": 4,
+      "status": "rule_written",
+      "sources": [
+        "A01"
+      ]
+    },
+    "max_footprint_side_m": {
+      "value": 0.3,
+      "status": "rule_written",
+      "sources": [
+        "A01"
+      ]
+    },
+    "max_total_height_m": {
+      "value": 0.15,
+      "status": "rule_written",
+      "sources": [
+        "A01"
+      ]
+    },
+    "max_marker_board_height_m": {
+      "value": 0.15,
+      "status": "rule_written",
+      "sources": [
+        "A01",
+        "F15"
+      ]
+    },
+    "assumed_demo_model": {
+      "length_m": 0.28,
+      "width_m": 0.22,
+      "wheelbase_m": 0.18,
+      "front_overhang_m": 0.05,
+      "rear_overhang_m": 0.05,
+      "max_steer_deg": 32.0,
+      "max_steer_rate_deg_s": 180.0,
+      "reference_point": "rear_axle_midpoint",
+      "status": "engineering_assumption",
+      "note": "满足地面最小覆盖矩形两边各 <= 0.30 m 的示范阿克曼参数，可按实车标定替换。"
+    }
+  },
+  "arena": {
+    "surface": {
+      "value": "室内蓝底",
+      "status": "rule_written",
+      "sources": [
+        "A01",
+        "A05",
+        "F14"
+      ]
+    },
+    "inner_width_m": {
+      "value": 3.2,
+      "status": "rule_written",
+      "sources": [
+        "A01",
+        "A05"
+      ]
+    },
+    "inner_height_m": {
+      "value": 2.4,
+      "status": "rule_written",
+      "sources": [
+        "A01",
+        "A05"
+      ]
+    },
+    "yellow_border_width_m": {
+      "value": 0.05,
+      "status": "rule_written",
+      "sources": [
+        "A01",
+        "A05"
+      ]
+    },
+    "outer_width_m": {
+      "value": 3.3,
+      "status": "engineering_assumption",
+      "derived_from": "3.20 + 2 * 0.05 (四边向外贴满黄带时外包尺寸)",
+      "sources": [
+        "A01",
+        "A05"
+      ]
+    },
+    "outer_height_m": {
+      "value": 2.5,
+      "status": "engineering_assumption",
+      "derived_from": "2.40 + 2 * 0.05 (四边向外贴满黄带时外包尺寸)",
+      "sources": [
+        "A01",
+        "A05"
+      ]
+    },
+    "electromagnetic_gate": {
+      "value": false,
+      "status": "rule_written",
+      "sources": [
+        "A01"
+      ]
+    }
+  },
+  "physical_objects": {
+    "fog_cylinders": {
+      "requirement": "雾区圆柱需由车载测距模块发现并绕行",
+      "collidable": true,
+      "range_detectable": true,
+      "status": "rule_written",
+      "sources": [
+        "A01",
+        "A04"
+      ]
+    },
+    "low_mounds_and_grid": {
+      "requirement": "矮丘与网格应能正常驶过，不作为不可通行墙",
+      "traversable": true,
+      "collidable": false,
+      "status": "rule_written",
+      "sources": [
+        "A01",
+        "A04"
+      ]
+    }
+  },
+  "localization": {
+    "setup": {
+      "value": "场外侧置摄像头与电脑估计车模位置和方向",
+      "status": "rule_written",
+      "sources": [
+        "A01",
+        "A04"
+      ]
+    },
+    "roof_marker": {
+      "value": "拟将旧标识换成红外 LED 灯板，灯珠数量、波长与码族待公布",
+      "status": "rule_written",
+      "sources": [
+        "A01",
+        "F15"
+      ]
+    },
+    "supported_adapters": {
+      "value": [
+        "recorded_pose",
+        "optical_tag_pose",
+        "future_ir_pose"
+      ],
+      "ground_truth_bypass_to_controller": false,
+      "status": "engineering_assumption"
+    }
+  },
+  "display": {
+    "screen_diagonal_inch": {
+      "value": 5.0,
+      "status": "rule_written",
+      "note": "稿中表述为约 5 英寸",
+      "sources": [
+        "A01"
+      ]
+    },
+    "panel_min_resolution": {
+      "description": "稿中表述为大于 720×1080",
+      "width_px": 720,
+      "height_px": 1080,
+      "status": "rule_written",
+      "sources": [
+        "A01"
+      ]
+    },
+    "logical_viewports": {
+      "top_view": {
+        "width_px": 720,
+        "height_px": 540
+      },
+      "first_person": {
+        "width_px": 720,
+        "height_px": 540
+      },
+      "status": "rule_written",
+      "sources": [
+        "A01"
+      ]
+    },
+    "background_modes": {
+      "value": [
+        "pure_synthetic",
+        "real_camera_plus_virtual"
+      ],
+      "status": "qa_direction",
+      "sources": [
+        "A01",
+        "A02",
+        "V01"
+      ]
+    },
+    "assumed_pipeline_delay_ms": {
+      "value": 80,
+      "status": "engineering_assumption",
+      "note": "仅用于演示双时钟分离与抗滞后测试，不可推断官方实际延迟。"
+    }
+  },
+  "compute_and_sensors": {
+    "main_controller": {
+      "family": "龙芯",
+      "qa_preferred_chips": [
+        "2K0300",
+        "2K0301"
+      ],
+      "rk3588_allowed": false,
+      "status": "qa_direction",
+      "sources": [
+        "A02",
+        "A03",
+        "A11",
+        "T32"
+      ]
+    },
+    "sensors_referenced": {
+      "special_rule": [
+        "摄像头",
+        "光电管",
+        "ToF",
+        "IMU"
+      ],
+      "general_table": [
+        "超声",
+        "微波"
+      ],
+      "status": "rule_written",
+      "sources": [
+        "A01",
+        "A03"
+      ]
+    },
+    "mcu_restrictions": {
+      "description": "允许惯导辅助；限制 MCU 辅助处理与带 MCU 的摄像头；允许普通机器视觉、机器学习或深度学习",
+      "status": "qa_direction",
+      "sources": [
+        "A02"
+      ]
+    }
+  },
+  "scoring": {
+    "official_scoring_function": null,
+    "status": "rule_written",
+    "note": "第 22 届第三节与正式判罚尚为空白，禁止填充离散加减秒；仿真器只记录带双时钟的事实事件与独立训练指标。",
+    "sources": [
+      "A01",
+      "A02"
+    ]
+  },
+  "open_questions": [
+    {
+      "id": "P0-1",
+      "priority": "P0",
+      "topic": "拍屏是否唯一、数字直取是否开放、可用视角",
+      "conservative_design": "以真实拍屏能工作为目标，离线原图仅作调试基线，禁止真值旁路",
+      "release_condition": "A02 第 8、14 问后续明确答复及官方软件实测（A10 来信非许可）",
+      "status": "open_p0",
+      "sources": [
+        "A02",
+        "A10"
+      ]
+    },
+    {
+      "id": "P0-2",
+      "priority": "P0",
+      "topic": "手机支持系统与设备、实际画面布局、背景源与相机模型",
+      "conservative_design": "逻辑视口与物理面板分离，PC 可独立回放，黑边/旋转/FOV/延迟参数化",
+      "release_condition": "A01 安装说明、首包及现场应用配置发布",
+      "status": "open_p0",
+      "sources": [
+        "A01",
+        "A02"
+      ]
+    },
+    {
+      "id": "P0-3",
+      "priority": "P0",
+      "topic": "红外灯板与帧协议、位姿参考点、时钟同步",
+      "conservative_design": "支持录制位姿/可见光标记/未来红外三种输入适配器并记录帧号与双时钟",
+      "release_condition": "官方硬件图、标定工具及接口说明发布",
+      "status": "open_p0",
+      "sources": [
+        "A01",
+        "A06",
+        "A07"
+      ]
+    },
+    {
+      "id": "P0-4",
+      "priority": "P0",
+      "topic": "测距模块边界限制及实体圆柱几何与判罚",
+      "conservative_design": "单设物理层，半径、高度、位置、感知扇角与盲区全参数化",
+      "release_condition": "物料说明、实物规格与避障判罚条款发布",
+      "status": "open_p0",
+      "sources": [
+        "A01",
+        "A04"
+      ]
+    },
+    {
+      "id": "P1-1",
+      "priority": "P1",
+      "topic": "乘载条件、停车/倒车触发、交通标识与路面类型、雾效作用视图",
+      "conservative_design": "做成可开关触发区、停稳计时、越线与离区状态机，默认雾只遮蔽车端视觉",
+      "release_condition": "官方练习软件实测与任务细则比对",
+      "status": "open_p1",
+      "sources": [
+        "A01",
+        "V01"
+      ]
+    },
+    {
+      "id": "P1-2",
+      "priority": "P1",
+      "topic": "加罚、抵扣、同分、发车与重置口径",
+      "conservative_design": "所有事实事件独立落盘并保留原始双时钟，不写死任何第 22 届离散加罚分值",
+      "release_condition": "正式计分表发布后按版本号重算回放",
+      "status": "open_p1",
+      "sources": [
+        "A01",
+        "A02"
+      ]
+    }
+  ],
+  "historical_21st_reference": {
+    "note": "仅作方法对照与回归测试，禁止直接照搬到第 22 届。",
+    "versions": [
+      {
+        "version": "2026-02 区域赛手册",
+        "core_arena_m": [
+          5.0,
+          4.0
+        ],
+        "gates_per_lap": 6,
+        "min_gates_to_pass": 5,
+        "collision_penalty_s": 20,
+        "wrong_branch_penalty_s": 30,
+        "traffic_rule_penalty_s": 40,
+        "coin_bonus_s": -5,
+        "max_run_s": 600,
+        "status": "rule_written",
+        "sources": [
+          "M03"
+        ]
+      },
+      {
+        "version": "2026-03-02 通知",
+        "core_arena_m": [
+          4.0,
+          3.0
+        ],
+        "vehicle_max_cm": [
+          35,
+          22,
+          15
+        ],
+        "status": "rule_written",
+        "sources": [
+          "M04"
+        ]
+      },
+      {
+        "version": "2026-06 现场手册 V1",
+        "core_arena_m": [
+          5.0,
+          4.0
+        ],
+        "white_cloth_m": [
+          5.5,
+          4.5
+        ],
+        "outer_space_m": [
+          8.0,
+          7.0
+        ],
+        "prep_max_s": 60,
+        "session_total_s": 720,
+        "max_official_attempts": 3,
+        "status": "rule_written",
+        "sources": [
+          "M06",
+          "M07",
+          "H02",
+          "H03",
+          "H04"
+        ]
+      },
+      {
+        "version": "2026-07 区域赛手册 V3.0（队伍自述）",
+        "gates_per_lap": 6,
+        "min_gates_to_pass": 5,
+        "collision_penalty_s": 20,
+        "wrong_branch_penalty_s": 30,
+        "coin_bonus_s": -3,
+        "traffic_lights_and_speed_limit_removed": true,
+        "camera_max_height_cm": 15,
+        "status": "team_reported",
+        "sources": [
+          "R03"
+        ]
+      }
+    ]
+  }
+}
