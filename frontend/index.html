@@ -3,62 +3,38 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>雾境驰援 · 视频同款自动驾驶仿真工作台</title>
+    <title>雾境驰援 · 仿真工作台</title>
   </head>
   <body>
     <header class="topbar">
       <div class="brand">
-        <h1>雾境驰援 · 视频同款自动驾驶工作台 (`track_v1`)</h1>
-        <span class="pill" id="connStatus">连接中...</span>
-        <span class="pill pill-muted" id="valBadge">校验中...</span>
+        <h1>雾境驰援</h1>
+        <span class="conn-dot" id="connStatus" title="连接中..."></span>
       </div>
       <div class="toolbar">
-        <label>模式：
-          <select id="agentSelect"></select>
-        </label>
-        <label>目标车位：
-          <select id="baySelect">
-            <option value="1">1 号车位</option>
-            <option value="4" selected>4 号车位</option>
-            <option value="2">2 号车位</option>
-            <option value="3">3 号车位</option>
-          </select>
-        </label>
-        <button id="playBtn" type="button">开始演示</button>
-        <button id="resetBtn" type="button">重播 / 复位</button>
-        <button id="viewModeBtn" type="button">切换正交俯视</button>
-        <button id="camResetBtn" type="button">复位 3D 视角</button>
+        <select id="agentSelect" title="运行模式"></select>
+        <select id="baySelect" title="目标车位">
+          <option value="1">1 号位</option>
+          <option value="4" selected>4 号位</option>
+          <option value="2">2 号位</option>
+          <option value="3">3 号位</option>
+        </select>
+        <button id="playBtn" type="button">开始</button>
+        <button id="resetBtn" type="button">复位</button>
+        <button id="viewModeBtn" type="button">正交俯视</button>
+        <label class="fog-check"><input id="fogToggle" type="checkbox" checked /> 大雾</label>
+        <span class="manual-hint" id="manualHint" style="display: none;">WASD / 方向键</span>
       </div>
     </header>
 
-    <section class="configbar">
-      <label>传送点：
-        <select id="spawnSelect"></select>
-      </label>
-      <label class="cfg-item"><input id="fogToggle" type="checkbox" checked /> 大雾白化效果</label>
-      <label class="cfg-item"><input id="routeToggle" type="checkbox" checked /> 演示规划路径</label>
-      <label class="cfg-item"><input id="zoneToggle" type="checkbox" /> 功能区参照框</label>
-      <label class="cfg-item"><input id="centerToggle" type="checkbox" /> 中心线</label>
-      <label class="cfg-item"><input id="gridToggle" type="checkbox" /> 0.5 m 网格</label>
-      <span class="hint" id="manualHint" style="display: none;">手动模式：<b>W/A/S/D</b> 或 <b>方向键</b></span>
-    </section>
-
     <main class="workspace">
       <section class="panel">
-        <div class="panel-head">
-          <span>全局拓扑视图（3.20 × 2.40 m 蓝底内沿 + 0.05 m 黄带）</span>
-          <span class="state-badge" id="zoneBadge">READY</span>
-        </div>
         <div class="canvas-wrap">
           <canvas id="globalCanvas"></canvas>
         </div>
       </section>
 
-      <section class="panel">
-        <div class="panel-head">
-          <span>车端第一视角（720×540 · 1:1 对照 F14 / V02 演示）</span>
-          <span id="camReadout">h=0.105m · FOV=68° · pitch=-1°</span>
-        </div>
+      <section class="panel fpv-panel">
         <div class="fpv-wrap">
           <canvas id="fpvCanvas" width="720" height="540"></canvas>
           <div id="fogOverlay" class="fog-overlay"></div>
@@ -68,28 +44,22 @@
             <div id="dwellBar" class="dwell-bar"></div>
           </div>
         </div>
-        <div class="sliders">
-          <label>视角高度：<span id="vCamH">0.105</span> m
-            <input id="sCamH" type="range" min="0.06" max="0.20" step="0.005" value="0.105" />
-          </label>
-          <label>视野宽度 FOV：<span id="vFov">68</span>°
-            <input id="sFov" type="range" min="50" max="100" step="2" value="68" />
-          </label>
-          <label>俯仰角：<span id="vPitch">-1</span>°
-            <input id="sPitch" type="range" min="-15" max="10" step="1" value="-1" />
-          </label>
-        </div>
       </section>
     </main>
 
-    <section class="telemetry-grid">
-      <div class="kpi"><div class="k">当前阶段 / 进度</div><div class="v" id="kStage">准备就绪 · 0%</div></div>
-      <div class="kpi"><div class="k">位置 (x, y)</div><div class="v" id="kPos">0.00, 0.00 m</div></div>
-      <div class="kpi"><div class="k">航向 / 速度 / 转角</div><div class="v" id="kVel">0.0° · 0.00 m/s</div></div>
-      <div class="kpi"><div class="k">雾白化度 fog_alpha</div><div class="v" id="kFog">0.00</div></div>
-      <div class="kpi"><div class="k">停靠状态</div><div class="v" id="kDwell">未入位</div></div>
-      <div class="kpi"><div class="k">3.20×2.40 内沿检查</div><div class="v" id="kBounds">在界内</div></div>
-    </section>
+    <footer class="statusbar">
+      <span id="kStage" class="st-stage">准备就绪</span>
+      <span class="sep">·</span>
+      <span id="kProg">0%</span>
+      <span class="sep">·</span>
+      <span id="kPos">(0.00, 0.00) m</span>
+      <span class="sep">·</span>
+      <span id="kSpeed">0.00 m/s</span>
+      <span class="sep">·</span>
+      <span id="kFog">雾 0.00</span>
+      <span class="sep">·</span>
+      <span id="kBounds">界内</span>
+    </footer>
 
     <script type="module" src="/src/main.ts"></script>
   </body>

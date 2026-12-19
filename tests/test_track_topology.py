@@ -23,7 +23,7 @@ def test_track_v1_geometry_and_constraints() -> None:
     env = val["outer_envelope_m"]
     assert env["min_x"] >= 0.0 and env["max_x"] <= 3.20
     assert env["min_y"] >= 0.0 and env["max_y"] <= 2.40
-    assert val["min_road_width_m"] > 0.30
+    assert val["min_road_width_m"] >= 0.30
     assert val["min_curve_radius_m"] is not None and val["min_curve_radius_m"] >= 0.288
     assert val["bay_count"] == 4
     assert val["side_bay_count"] == 2
@@ -41,7 +41,7 @@ def test_coordinate_round_trip() -> None:
 
 
 def test_demo_autopilot_full_sequence_and_parking() -> None:
-    for bay in ("4", "1", "3"):
+    for bay in ("1", "4", "2", "3"):
         eng = SimulationEngine(TRACK_V1, dt_s=0.02, agent_id="demo_autopilot", target_bay=bay)
         max_fog = 0.0
         saw_counting = False

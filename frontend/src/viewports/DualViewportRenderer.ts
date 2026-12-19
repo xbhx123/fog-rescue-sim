@@ -125,7 +125,8 @@ export class DualViewportRenderer {
     this.fpvCam.up.set(0, 1, 0);
     this.fpvCam.lookAt(camX + lookDist * fx, lookY, camZ + lookDist * fz);
 
-    // Apply Three.js FogExp2 + screen whiteout overlay ONLY during FPV render
+    // Apply Three.js FogExp2 + billboard QR/red signs toward FPV camera ONLY during FPV render
+    this.world.faceCameraForFpv(this.fpvCam.position);
     if (frame.fog_enabled && frame.fog_alpha > 0.02) {
       const density = 0.35 + frame.fog_alpha * 3.8;
       this.world.scene.fog = new THREE.FogExp2(0xeef4f8, density);
@@ -134,6 +135,7 @@ export class DualViewportRenderer {
     }
     this.fpvRenderer.render(this.world.scene, this.fpvCam);
     this.world.scene.fog = null;
+    this.world.restoreGlobalSignYaw();
 
     if (this.fogOverlayEl) {
       const whiteOp = frame.fog_enabled ? Math.min(0.86, frame.fog_alpha * 0.88) : 0.0;

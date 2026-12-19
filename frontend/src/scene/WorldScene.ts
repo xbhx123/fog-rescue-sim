@@ -35,7 +35,7 @@ function makeSignTexture(text: string, mode: "bay" | "qr" | "red" | "ab"): THREE
   const ctx = canvas.getContext("2d")!;
 
   if (mode === "red") {
-    ctx.fillStyle = "#dc2626";
+    ctx.fillStyle = "#e11d48";
     ctx.fillRect(0, 0, 128, 128);
   } else {
     ctx.fillStyle = "#ffffff";
@@ -90,17 +90,21 @@ export class WorldScene {
   private readonly trailPoints: THREE.Vector3[] = [];
   private readonly trailLine: THREE.Line;
   private readonly demoRouteLine: THREE.Line;
+  private readonly billboardSigns: Array<{ grp: THREE.Group; defaultYaw: number }> = [];
 
   constructor(payload: TrackPayload) {
     const arena = payload.track.arena;
     this.arenaH = arena.inner_height_m;
     this.scene.background = new THREE.Color(arena.sky_color);
 
-    const hemi = new THREE.HemisphereLight(0xffffff, 0x334155, 1.15);
+    const hemi = new THREE.HemisphereLight(0xffffff, 0x475569, 1.35);
     this.scene.add(hemi);
-    const dir = new THREE.DirectionalLight(0xffffff, 0.75);
+    const dir = new THREE.DirectionalLight(0xffffff, 0.7);
     dir.position.set(2.0, 4.0, 2.0);
     this.scene.add(dir);
+    const fill = new THREE.DirectionalLight(0xffffff, 0.55);
+    fill.position.set(1.0, 3.0, -1.5);
+    this.scene.add(fill);
 
     this.buildArena(payload);
     this.buildTwoLayerRoadNetwork(payload);
@@ -123,7 +127,7 @@ export class WorldScene {
       new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.55 })
     );
     this.demoRouteLine.layers.set(LAYER_GLOBAL_ONLY);
-    this.demoRouteLine.visible = false;
+    this.demoRouteLine.visible = true;
     this.scene.add(this.demoRouteLine);
     if (payload.demo_route) {
       this.setDemoRoute(payload.demo_route);
@@ -251,15 +255,25 @@ export class WorldScene {
 
         const signGrp = new THREE.Group();
         const post = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.006, 0.006, 0.05, 8),
-          new THREE.MeshStandardMaterial({ color: 0x475569 })
+          new THREE.BoxGeometry(0.016, 0.075, 0.016),
+          new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.7 })
         );
-        post.position.y = 0.025;
-        const board = new THREE.Mesh(
-          new THREE.BoxGeometry(0.11, 0.095, 0.010),
-          new THREE.MeshStandardMaterial({ map: makeSignTexture(b.label, "bay") })
-        );
-        board.position.y = 0.09;
+        post.position.y = 0.0375;
+        const whiteBack = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7 });
+        const bayFront = new THREE.MeshStandardMaterial({
+          map: makeSignTexture(b.label, "bay"),
+          roughness: 0.55,
+        });
+        // +x (index 0) faces east toward westbound corridor traffic; other 5 faces pure white
+        const board = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.115, 0.135), [
+          bayFront,
+          whiteBack,
+          whiteBack,
+          whiteBack,
+          whiteBack,
+          whiteBack,
+        ]);
+        board.position.y = 0.1325;
         signGrp.add(post, board);
         const sy = b.sign_y_m ?? payload.track.parking_meta.sign_y_m ?? (b.y0_m - 0.05);
         signGrp.position.copy(arena2dToYup(b.center_x_m, sy, 0.0, this.arenaH));
@@ -314,15 +328,25 @@ export class WorldScene {
       const signPos = payload.track.side_bays_meta?.sign_pos_m ?? [xMax + 0.05, 0.5 * (yMin + yMax)];
       const abGrp = new THREE.Group();
       const post = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.006, 0.006, 0.05, 8),
-        new THREE.MeshStandardMaterial({ color: 0x475569 })
+        new THREE.BoxGeometry(0.016, 0.075, 0.016),
+        new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.7 })
       );
-      post.position.y = 0.025;
-      const board = new THREE.Mesh(
-        new THREE.BoxGeometry(0.010, 0.095, 0.13),
-        new THREE.MeshStandardMaterial({ map: makeSignTexture("A B", "ab") })
-      );
-      board.position.y = 0.09;
+      post.position.y = 0.0375;
+      const whiteBack = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7 });
+      const abFront = new THREE.MeshStandardMaterial({
+        map: makeSignTexture("A B", "ab"),
+        roughness: 0.55,
+      });
+      // -z (index 5) faces 2D north (+y) toward southbound right-straight traffic; other 5 faces pure white
+      const board = new THREE.Mesh(new THREE.BoxGeometry(0.135, 0.110, 0.012), [
+        whiteBack,
+        whiteBack,
+        whiteBack,
+        whiteBack,
+        whiteBack,
+        abFront,
+      ]);
+      board.position.y = 0.130;
       abGrp.add(post, board);
       abGrp.position.copy(arena2dToYup(signPos[0], signPos[1], 0.0, this.arenaH));
       setLayerRecursive(abGrp, LAYER_WORLD);
@@ -364,12 +388,12 @@ export class WorldScene {
       bar.position.y = 0.0042;
       grp.add(bar);
 
-      const pilGeo = new THREE.BoxGeometry(0.025, 0.11, 0.025);
-      const pilMat = new THREE.MeshStandardMaterial({ color: 0x1e293b });
+      const pilGeo = new THREE.BoxGeometry(0.032, 0.13, 0.032);
+      const pilMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 });
       const pL = new THREE.Mesh(pilGeo, pilMat);
-      pL.position.set(0, 0.055, -fg.width_m * 0.5 - 0.025);
+      pL.position.set(0, 0.065, -fg.width_m * 0.5 - 0.028);
       const pR = new THREE.Mesh(pilGeo, pilMat);
-      pR.position.set(0, 0.055, fg.width_m * 0.5 + 0.025);
+      pR.position.set(0, 0.065, fg.width_m * 0.5 + 0.028);
       grp.add(pL, pR);
 
       grp.position.copy(arena2dToYup(fg.x_m, fg.y_m, 0.0, this.arenaH));
@@ -431,19 +455,42 @@ export class WorldScene {
     for (const sm of markings.sign_markers ?? []) {
       const grp = new THREE.Group();
       const post = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.007, 0.007, 0.08, 8),
-        new THREE.MeshStandardMaterial({ color: 0x475569 })
+        new THREE.BoxGeometry(0.016, 0.075, 0.016),
+        new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.7 })
       );
-      post.position.y = 0.04;
-      const mode = sm.kind === "red_sign_placeholder" ? "red" : "qr";
-      const board = new THREE.Mesh(
-        new THREE.BoxGeometry(0.10, 0.10, 0.012),
-        new THREE.MeshStandardMaterial({ map: makeSignTexture("", mode) })
-      );
-      board.position.y = 0.125;
+      post.position.y = 0.0375;
+      const isRed = sm.kind === "red_sign_placeholder";
+      const whiteSide = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7 });
+      let board: THREE.Mesh;
+      if (isRed) {
+        const redMat = new THREE.MeshStandardMaterial({
+          color: 0xe11d48,
+          emissive: 0xe11d48,
+          emissiveIntensity: 0.42,
+          roughness: 0.45,
+        });
+        board = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.085, 0.012), redMat);
+        board.position.y = 0.075 + 0.085 / 2;
+      } else {
+        const qrFace = new THREE.MeshStandardMaterial({
+          map: makeSignTexture("", "qr"),
+          roughness: 0.55,
+        });
+        board = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.012), [
+          whiteSide,
+          whiteSide,
+          whiteSide,
+          whiteSide,
+          qrFace,
+          qrFace,
+        ]);
+        board.position.y = 0.075 + 0.14 / 2;
+      }
       grp.add(post, board);
+      const defaultYaw = sm.yaw_rad ?? Math.PI / 4;
       grp.position.copy(arena2dToYup(sm.x_m, sm.y_m, 0.0, this.arenaH));
-      grp.rotation.y = sm.yaw_rad ?? 0.0;
+      grp.rotation.y = defaultYaw;
+      this.billboardSigns.push({ grp, defaultYaw });
       setLayerRecursive(grp, LAYER_WORLD);
       this.scene.add(grp);
     }
@@ -467,8 +514,8 @@ export class WorldScene {
         const fx = x0 + 0.08 + (ix / Math.max(1, nx - 1)) * (x1 - x0 - 0.16);
         const fy = y0 + 0.10 + (iy / Math.max(1, ny - 1)) * (y1 - y0 - 0.20);
         const sp = new THREE.Sprite(spriteMat);
-        sp.position.copy(arena2dToYup(fx, fy, 0.11 + (ix % 2) * 0.04, this.arenaH));
-        sp.scale.set(0.46, 0.28, 1.0);
+        sp.position.copy(arena2dToYup(fx, fy, 0.07 + (ix % 2) * 0.04, this.arenaH));
+        sp.scale.set(0.42, 0.24, 1.0);
         this.fogCloudGroup.add(sp);
       }
     }
@@ -485,6 +532,7 @@ export class WorldScene {
       );
       this.centerlinesGroup.add(line);
     }
+    this.centerlinesGroup.visible = false;
     setLayerRecursive(this.centerlinesGroup, LAYER_GLOBAL_ONLY);
     this.scene.add(this.centerlinesGroup);
 
@@ -499,6 +547,7 @@ export class WorldScene {
       );
       this.zoneHintsGroup.add(box);
     }
+    this.zoneHintsGroup.visible = false;
     setLayerRecursive(this.zoneHintsGroup, LAYER_GLOBAL_ONLY);
     this.scene.add(this.zoneHintsGroup);
 
@@ -562,6 +611,18 @@ export class WorldScene {
 
     setLayerRecursive(this.carGroup, LAYER_GLOBAL_ONLY);
     this.scene.add(this.carGroup);
+  }
+
+  public faceCameraForFpv(camPos: THREE.Vector3): void {
+    for (const s of this.billboardSigns) {
+      s.grp.rotation.y = Math.atan2(camPos.x - s.grp.position.x, camPos.z - s.grp.position.z);
+    }
+  }
+
+  public restoreGlobalSignYaw(): void {
+    for (const s of this.billboardSigns) {
+      s.grp.rotation.y = s.defaultYaw;
+    }
   }
 
   public setOverlays(opts: {

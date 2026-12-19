@@ -67,23 +67,23 @@ class DemoAutopilotAgent(BaseAgent):
                 t = k / steps
                 add_pt(x0 + t * (x1 - x0), y0 + t * (y1 - y0), stage, v_ref, lookahead)
 
-        # Stage 1-3: Follow outer_loop from northwest approach (x=0.24, y>=1.78) clockwise
+        # Stage 1-3: Follow outer_loop from northwest approach (x=0.20, y>=1.80) clockwise
         # around top fog straight -> right straight -> bottom QR/red straight -> southwest corner
         start_idx = next(
-            i for i, p in enumerate(outer_pts) if p["x"] < 0.30 and p["y"] >= 1.78
+            i for i, p in enumerate(outer_pts) if p["x"] < 0.25 and p["y"] >= 1.80
         )
         n_outer = len(outer_pts) - 1
-        # Travel ~90% around outer_loop until reaching x=0.24, y≈0.58 heading north toward T-junction
+        # Travel ~90% around outer_loop until reaching x=0.20, y≈0.54 heading north toward T-junction
         for step in range(n_outer):
             p = outer_pts[(start_idx + step) % n_outer]
             x, y = p["x"], p["y"]
-            if y > 1.90 and x <= 2.30:
+            if y > 1.95 and x <= 2.30:
                 stage = "① 顶直道穿雾区 (F14 #012-#072)"
                 v_ref = 0.44 if 0.90 <= x <= 2.20 else 0.48
             elif x > 2.65:
                 stage = "② 右外直道向南 (F14 #084-#120)"
                 v_ref = 0.36 if (y > 1.85 or y < 0.55) else 0.50
-            elif y < 0.45:
+            elif y < 0.42:
                 stage = "③ 底直道红牌/方格线/二维码 (F14 #132-#169)"
                 v_ref = 0.36 if (x > 2.60 or x < 0.58) else 0.48
             else:
@@ -91,25 +91,25 @@ class DemoAutopilotAgent(BaseAgent):
                 v_ref = 0.42
             la = 0.22 if v_ref < 0.40 else 0.27
             add_pt(x, y, stage, v_ref, la)
-            # Stop on left vertical straight before T-junction at (0.24, 0.72)
-            if step > 100 and x < 0.28 and 0.56 <= y <= 0.64:
+            # Stop on left vertical straight before T-junction at (0.20, 0.65)
+            if step > 100 and x < 0.25 and 0.48 <= y <= 0.58:
                 break
 
         # Stage 4-6: Enter inner_loop_u smoothly from T-junction -> bottom inner -> AB vertical -> parking corridor
-        # Pick inner_pts starting from x >= 0.42 on bottom inner branch up to bay approach
-        inner_start = next(i for i, p in enumerate(inner_pts) if p["x"] >= 0.40 and p["y"] < 0.90)
+        # Pick inner_pts starting from x >= 0.38 on bottom inner branch up to bay approach
+        inner_start = next(i for i, p in enumerate(inner_pts) if p["x"] >= 0.38 and p["y"] < 0.85)
         cx_bay = float(bay["center_x_m"])
         r_park = 0.295
         x_turn_start = cx_bay + r_park
-        y_entry = 1.70  # slightly north of 1.66 centerline to maximize bay entry clearance
+        y_entry = float(bay["y1_m"]) + 0.23  # 1.57 + 0.23 = 1.80m for clean turn-in clearance
 
         for p in inner_pts[inner_start:]:
             x, y = p["x"], p["y"]
-            if y < 0.95 and x < 1.90:
+            if y < 0.90 and x < 1.90:
                 stage = "④ 内下支路向东（红牌北侧）(F14 #193-#206)"
                 v_ref = 0.44
                 la = 0.25
-            elif x > 1.90 and y < 1.45:
+            elif x > 1.90 and y < 1.48:
                 stage = "⑤ 内右竖道 A B 旁向北 (F14 #212-#224)"
                 v_ref = 0.35 if abs(p["curvature"]) > 0.5 else 0.44
                 la = 0.22
@@ -119,8 +119,8 @@ class DemoAutopilotAgent(BaseAgent):
                 la = 0.21
 
             # Blend smoothly toward y_entry as we approach x_turn_start along top parking corridor
-            if y > 1.48 and x < 2.05:
-                blend = max(0.0, min(1.0, (2.05 - x) / max(0.12, 2.05 - x_turn_start)))
+            if y > 1.54 and x < 2.02:
+                blend = max(0.0, min(1.0, (2.02 - x) / max(0.12, 2.02 - x_turn_start)))
                 y_tgt = y + blend * (y_entry - y)
                 add_pt(x, y_tgt, stage, v_ref, la)
                 if x <= x_turn_start:
@@ -139,7 +139,7 @@ class DemoAutopilotAgent(BaseAgent):
             add_pt(ax, ay, f"⑦ 左转入库 {self.target_bay_label} 号车位 (F14 #248-#278)", 0.24, 0.18)
 
         # Final straight segment into bay center so vehicle OBB sits completely inside bay
-        y_stop = float(bay["y1_m"]) - 0.105  # 1.49 - 0.105 = 1.385 m -> front 1.155 >= 1.15, rear 1.435 <= 1.49
+        y_stop = float(bay["y1_m"]) - 0.075  # 1.57 - 0.075 = 1.495 m -> front 1.265 >= 1.26, rear 1.545 <= 1.57
         add_interp(
             cx_bay,
             turn_cy,

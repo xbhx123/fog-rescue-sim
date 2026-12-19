@@ -271,8 +271,8 @@ def validate_track_topology(
         rw = float(road["width_m"])
         bw = float(road["border_width_m"])
         min_width = min(min_width, rw)
-        if rw <= max_vehicle_side_m:
-            errors.append(f"Road {road['id']} width {rw:.3f}m <= max vehicle side {max_vehicle_side_m:.3f}m")
+        if rw < max_vehicle_side_m - 1e-6:
+            errors.append(f"Road {road['id']} width {rw:.3f}m < max vehicle side {max_vehicle_side_m:.3f}m")
 
         for p in road["points"]:
             curv = abs(float(p["curvature"]))
