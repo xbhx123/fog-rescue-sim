@@ -107,6 +107,13 @@ function updateHud(frame: VehicleStateFrame): void {
   document.getElementById("kSpeed")!.textContent = `${frame.v_mps.toFixed(2)} m/s`;
   const tofStr = frame.tof_min_range_m < 1.15 ? `${frame.tof_min_range_m.toFixed(2)}m` : "--";
   document.getElementById("kFog")!.textContent = `雾 ${frame.fog_alpha.toFixed(2)} · ToF ${tofStr}`;
+  const kp = document.getElementById("kPhys");
+  if (kp) {
+    const mu = (frame.surface_mu ?? 0.85).toFixed(2);
+    const grip = Math.round(frame.friction_usage_pct ?? 0);
+    const curAvg = 0.5 * (Math.abs(frame.motor_current_l_a ?? 0) + Math.abs(frame.motor_current_r_a ?? 0));
+    kp.textContent = `μ${mu} · 抓地${grip}% · ${curAvg.toFixed(1)}A`;
+  }
 
   const kb = document.getElementById("kBounds")!;
   if (frame.pedestrian_hit) {
@@ -121,6 +128,9 @@ function updateHud(frame: VehicleStateFrame): void {
   } else if (frame.demo_stage.includes("礼让行人")) {
     kb.textContent = "礼让行人";
     kb.style.color = "#38bdf8";
+  } else if (frame.traction_limited) {
+    kb.textContent = "打滑!";
+    kb.style.color = "#fbbf24";
   } else if (frame.on_low_mound) {
     kb.textContent = "过矮丘";
     kb.style.color = "#fbbf24";

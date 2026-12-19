@@ -1,30 +1,112 @@
-"""Ackermann bicycle vehicle model, OBB geometry, and boundary checks."""
+"""4-wheel Ackermann + dual rear BLDC motor + dynamic load transfer + Pacejka friction model.
+
+Sized for a 30x30 cm competition smart car (<= 0.30 x 0.30 x 0.15 m).
+"""
 
 from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
+from typing import Any
 
 from backend.schema.coords import wrap_angle
+
+G_MPS2 = 9.81
+AIR_DENSITY = 1.225
+
+
+def _clamp(val: float, lo: float, hi: float) -> float:
+    return lo if val < lo else (hi if val > hi else val)
 
 
 @dataclass
 class VehicleParams:
-    length_m: float = 0.28
-    width_m: float = 0.22
-    wheelbase_m: float = 0.18
-    front_overhang_m: float = 0.05
-    rear_overhang_m: float = 0.05
-    max_steer_deg: float = 32.0
-    max_steer_rate_deg_s: float = 180.0
-    max_speed_mps: float = 1.20
-    max_reverse_mps: float = 0.50
-    max_accel_mps2: float = 2.40
+    # --- 30x30 cm competition vehicle geometry (<= 0.30 x 0.30 x 0.15 m) ---
+    length_m: float = 0.290
+    width_m: float = 0.220
+    height_m: float = 0.145
+    wheelbase_m: float = 0.190          # L
+    track_width_m: float = 0.186        # T (center-to-center; ~0.218 m outer with 32 mm tires)
+    front_overhang_m: float = 0.050
+    rear_overhang_m: float = 0.050
+    wheel_radius_m: float = 0.030       # r_w (60 mm dia competition wheel)
+    cg_from_rear_m: float = 0.090       # l_r (slight rear bias from dual rear BLDC motors)
+    cg_height_m: float = 0.048          # h_cg
+
+    # --- Mass & inertia ---
+    mass_kg: float = 1.85
+    yaw_inertia_kgm2: float = 0.0185    # I_z
+    wheel_inertia_kgm2: float = 1.8e-4  # I_w (wheel + reflected rotor inertia)
+    front_roll_stiffness_ratio: float = 0.48
+
+    # --- Steering servo & Ackermann limits ---
+    max_steer_deg: float = 34.0         # equiv. bicycle center steer -> R_min = 0.282 m < 0.30 m
+    max_inner_wheel_steer_deg: float = 42.0
+    max_steer_rate_deg_s: float = 240.0
+    steer_tau_s: float = 0.040
+
+    # --- Dual rear BLDC powertrain & ESC ---
+    battery_v: float = 11.1             # 3S LiPo
+    gear_ratio: float = 5.5
+    drivetrain_eff: float = 0.90
+    motor_kt_nm_per_a: float = 0.011    # K_t = K_e (~870 KV equivalent)
+    motor_r_ohm: float = 0.45
+    max_motor_current_a: float = 8.0
+    motor_viscous_nm_s: float = 1.5e-4
+    max_speed_mps: float = 2.20
+    max_reverse_mps: float = 0.80
+    esc_kp: float = 0.035
+    esc_ki: float = 0.08
+    diff_mode: str = "ackermann_ediff"  # "ackermann_ediff" | "locked" | "open"
+
+    # --- Tire Pacejka & surface friction / rolling resistance ---
+    mu_track: float = 0.85              # indoor white PVC/banner track
+    mu_offroad: float = 0.72            # blue arena mat
+    mu_bumpy: float = 0.58              # waffle bumpy mat
+    mu_mound: float = 0.78              # low dome mound
+    c_rr_track: float = 0.018
+    c_rr_offroad: float = 0.028
+    c_rr_bumpy: float = 0.065
+    c_rr_mound: float = 0.030
+    tire_b_lat: float = 7.5
+    tire_c_lat: float = 1.35
+    tire_b_lon: float = 10.0
+    tire_c_lon: float = 1.50
+    aero_cda: float = 0.018
+    physics_substeps: int = 6           # 300 Hz internal integration per 50 Hz engine step
+
+    def derived_specs(self) -> dict[str, Any]:
+        """Compute key engineering metrics derived from current vehicle parameters."""
+        l_r = _clamp(self.cg_from_rear_m, 0.02, self.wheelbase_m - 0.02)
+        l_f = self.wheelbase_m - l_r
+        weight = self.mass_kg * G_MPS2
+        static_front = weight * (l_r / self.wheelbase_m)
+        static_rear = weight * (l_f / self.wheelbase_m)
+        max_steer_rad = math.radians(max(1.0, self.max_steer_deg))
+        min_turn_radius = self.wheelbase_m / math.tan(max_steer_rad)
+        max_wheel_torque = (
+            self.gear_ratio * self.drivetrain_eff * self.motor_kt_nm_per_a * self.max_motor_current_a
+        )
+        max_drive_force = 2.0 * max_wheel_torque / max(1e-4, self.wheel_radius_m)
+        no_load_omega_w = self.battery_v / max(1e-6, self.motor_kt_nm_per_a * self.gear_ratio)
+        no_load_top_speed = no_load_omega_w * self.wheel_radius_m
+        return {
+            "min_turn_radius_m": round(min_turn_radius, 4),
+            "max_wheel_torque_nm": round(max_wheel_torque, 4),
+            "max_drive_force_n": round(max_drive_force, 3),
+            "no_load_top_speed_mps": round(no_load_top_speed, 3),
+            "static_front_load_n": round(static_front, 3),
+            "static_rear_load_n": round(static_rear, 3),
+            "max_lateral_accel_mps2": round(self.mu_track * G_MPS2, 3),
+            "footprint_compliant_30x30": bool(
+                self.length_m <= 0.3001 and self.width_m <= 0.3001 and self.height_m <= 0.1501
+            ),
+        }
 
 
 @dataclass
 class AckermannVehicle:
-    """Ackermann model referenced at rear axle midpoint (x, y, yaw)."""
+    """Dynamic 4-wheel Ackermann vehicle referenced at rear axle midpoint (x, y, yaw)."""
 
     x: float
     y: float
@@ -33,25 +115,405 @@ class AckermannVehicle:
     steer: float = 0.0
     params: VehicleParams = field(default_factory=VehicleParams)
 
-    def step(self, target_v: float, target_steer: float, dt: float) -> float:
-        """Advance vehicle by dt seconds and return actual yaw_rate (rad/s)."""
-        max_steer = math.radians(self.params.max_steer_deg)
-        clamped_steer = max(-max_steer, min(max_steer, target_steer))
-        max_dsteer = math.radians(self.params.max_steer_rate_deg_s) * dt
-        dsteer = max(-max_dsteer, min(max_dsteer, clamped_steer - self.steer))
-        self.steer += dsteer
+    # Dynamic rigid-body & actuator states
+    vx: float = 0.0
+    vy: float = 0.0
+    yaw_rate: float = 0.0
+    ax: float = 0.0
+    ay: float = 0.0
+    steer_fl: float = 0.0
+    steer_fr: float = 0.0
+    omega_rl: float = 0.0
+    omega_rr: float = 0.0
+    esc_int_l: float = 0.0
+    esc_int_r: float = 0.0
+    motor_current_l_a: float = 0.0
+    motor_current_r_a: float = 0.0
+    motor_torque_l_nm: float = 0.0
+    motor_torque_r_nm: float = 0.0
+    wheel_slip_l: float = 0.0
+    wheel_slip_r: float = 0.0
+    wheel_fz_n: tuple[float, float, float, float] = (4.30, 4.30, 4.77, 4.77)
+    surface_mu: float = 0.85
+    friction_usage_pct: float = 0.0
+    traction_limited: bool = False
+    slip_angle_deg: float = 0.0
+    body_pitch_dyn_deg: float = 0.0
+    body_roll_dyn_deg: float = 0.0
+    wheel_speed_mps: float = 0.0
 
-        clamped_v = max(-self.params.max_reverse_mps, min(self.params.max_speed_mps, target_v))
-        max_dv = self.params.max_accel_mps2 * dt
-        dv = max(-max_dv, min(max_dv, clamped_v - self.v))
-        self.v += dv
+    def __post_init__(self) -> None:
+        r_w = max(1e-4, self.params.wheel_radius_m)
+        self.vx = self.v
+        self.omega_rl = self.v / r_w
+        self.omega_rr = self.v / r_w
+        self.wheel_speed_mps = self.v
+        self.steer_fl, self.steer_fr = self.ackermann_wheel_angles(self.steer)
+        self.surface_mu = self.params.mu_track
+        l_r = _clamp(self.params.cg_from_rear_m, 0.02, self.params.wheelbase_m - 0.02)
+        l_f = self.params.wheelbase_m - l_r
+        w_n = self.params.mass_kg * G_MPS2
+        fzf_h = 0.5 * w_n * (l_r / self.params.wheelbase_m)
+        fzr_h = 0.5 * w_n * (l_f / self.params.wheelbase_m)
+        self.wheel_fz_n = (fzf_h, fzf_h, fzr_h, fzr_h)
 
-        yaw_rate = (self.v / self.params.wheelbase_m) * math.tan(self.steer)
-        yaw_mid = self.yaw + 0.5 * yaw_rate * dt
-        self.x += self.v * math.cos(yaw_mid) * dt
-        self.y += self.v * math.sin(yaw_mid) * dt
-        self.yaw = wrap_angle(self.yaw + yaw_rate * dt)
-        return yaw_rate
+    def ackermann_wheel_angles(self, center_steer: float) -> tuple[float, float]:
+        """Compute exact inner/outer Ackermann front wheel angles (FL, FR) in radians."""
+        p = self.params
+        max_inner = math.radians(p.max_inner_wheel_steer_deg)
+        if abs(center_steer) < 1e-6:
+            return 0.0, 0.0
+        t = math.tan(_clamp(center_steer, -math.radians(80.0), math.radians(80.0)))
+        half_t_over_l = (0.5 * p.track_width_m) / max(1e-4, p.wheelbase_m)
+        denom_fl = 1.0 - half_t_over_l * t
+        denom_fr = 1.0 + half_t_over_l * t
+        d_fl = math.copysign(max_inner, t) if denom_fl <= 0.05 else math.atan(t / denom_fl)
+        d_fr = math.copysign(max_inner, t) if denom_fr <= 0.05 else math.atan(t / denom_fr)
+        return _clamp(d_fl, -max_inner, max_inner), _clamp(d_fr, -max_inner, max_inner)
+
+    def step(
+        self,
+        target_v: float,
+        target_steer: float,
+        dt: float,
+        *,
+        surface_mu: float | None = None,
+        rolling_rr: float | None = None,
+        grade_rad: float = 0.0,
+    ) -> float:
+        """Advance 4-wheel dynamic Ackermann + dual rear BLDC model by dt seconds."""
+        p = self.params
+        mu = p.mu_track if surface_mu is None else max(0.05, float(surface_mu))
+        c_rr = p.c_rr_track if rolling_rr is None else max(0.0, float(rolling_rr))
+        self.surface_mu = mu
+
+        if dt <= 0.0:
+            return self.yaw_rate
+
+        max_steer = math.radians(p.max_steer_deg)
+        clamped_steer = _clamp(target_steer, -max_steer, max_steer)
+        clamped_v = _clamp(target_v, -p.max_reverse_mps, p.max_speed_mps)
+
+        n_sub = max(1, int(p.physics_substeps))
+        h = dt / n_sub
+        l_w = max(1e-4, p.wheelbase_m)
+        t_w = max(1e-4, p.track_width_m)
+        l_r = _clamp(p.cg_from_rear_m, 0.02, l_w - 0.02)
+        l_f = l_w - l_r
+        r_w = max(1e-4, p.wheel_radius_m)
+        m = max(0.1, p.mass_kg)
+        i_z = max(1e-4, p.yaw_inertia_kgm2)
+        i_w = max(1e-6, p.wheel_inertia_kgm2)
+        max_dsteer_rate = math.radians(p.max_steer_rate_deg_s)
+        g_sin = math.sin(grade_rad)
+        g_cos = math.cos(grade_rad)
+
+        wheel_positions = (
+            (l_f, 0.5 * t_w),   # FL
+            (l_f, -0.5 * t_w),  # FR
+            (-l_r, 0.5 * t_w),  # RL
+            (-l_r, -0.5 * t_w), # RR
+        )
+
+        # Track worst-case traction usage across substeps
+        max_usage = 0.0
+        any_limited = False
+
+        for _ in range(n_sub):
+            # 1. Steering servo: first-order lag + rate limit
+            steer_rate_cmd = (clamped_steer - self.steer) / max(p.steer_tau_s, h)
+            dsteer = _clamp(steer_rate_cmd, -max_dsteer_rate, max_dsteer_rate) * h
+            self.steer = _clamp(self.steer + dsteer, -max_steer, max_steer)
+            self.steer_fl, self.steer_fr = self.ackermann_wheel_angles(self.steer)
+
+            # 2. Clean standstill hold (prevents tire creep/jitter at zero speed)
+            if (
+                abs(clamped_v) < 1e-3
+                and abs(self.vx) < 0.015
+                and abs(self.vy) < 0.015
+                and abs(self.omega_rl) < 0.5
+                and abs(self.omega_rr) < 0.5
+            ):
+                self.vx = 0.0
+                self.vy = 0.0
+                self.yaw_rate = 0.0
+                self.ax = 0.0
+                self.ay = 0.0
+                self.omega_rl = 0.0
+                self.omega_rr = 0.0
+                self.esc_int_l = 0.0
+                self.esc_int_r = 0.0
+                self.motor_current_l_a = 0.0
+                self.motor_current_r_a = 0.0
+                self.motor_torque_l_nm = 0.0
+                self.motor_torque_r_nm = 0.0
+                self.wheel_slip_l = 0.0
+                self.wheel_slip_r = 0.0
+                static_f = 0.5 * m * G_MPS2 * g_cos * (l_r / l_w)
+                static_r = 0.5 * m * G_MPS2 * g_cos * (l_f / l_w)
+                self.wheel_fz_n = (static_f, static_f, static_r, static_r)
+                continue
+
+            # 3. Dual rear BLDC electronic differential target wheel speeds
+            if p.diff_mode == "ackermann_ediff":
+                diff_factor = (0.5 * t_w / l_w) * math.tan(self.steer)
+                v_rl_ref = clamped_v * (1.0 - diff_factor)
+                v_rr_ref = clamped_v * (1.0 + diff_factor)
+            else:
+                v_rl_ref = clamped_v
+                v_rr_ref = clamped_v
+
+            omega_rl_ref = v_rl_ref / r_w
+            omega_rr_ref = v_rr_ref / r_w
+
+            # 4. Per-motor ESC PI + back-EMF feedforward + current limit
+            inv_vbat = 1.0 / max(1.0, p.battery_v)
+            bemf_gain = p.motor_kt_nm_per_a * p.gear_ratio
+            if p.diff_mode == "open":
+                omega_avg_ref = clamped_v / r_w
+                omega_avg = 0.5 * (self.omega_rl + self.omega_rr)
+                err_avg = omega_avg_ref - omega_avg
+                if abs(omega_avg_ref) < 1e-3:
+                    self.esc_int_l *= 0.85
+                else:
+                    self.esc_int_l = _clamp(self.esc_int_l + err_avg * h, -1.0, 1.0)
+                self.esc_int_r = self.esc_int_l
+                ff_avg = bemf_gain * omega_avg_ref * inv_vbat
+                u_l = _clamp(ff_avg + p.esc_kp * err_avg + p.esc_ki * self.esc_int_l, -1.0, 1.0)
+                u_r = u_l
+            else:
+                err_l = omega_rl_ref - self.omega_rl
+                err_r = omega_rr_ref - self.omega_rr
+                if abs(omega_rl_ref) < 1e-3:
+                    self.esc_int_l *= 0.85
+                else:
+                    self.esc_int_l = _clamp(self.esc_int_l + err_l * h, -1.0, 1.0)
+                if abs(omega_rr_ref) < 1e-3:
+                    self.esc_int_r *= 0.85
+                else:
+                    self.esc_int_r = _clamp(self.esc_int_r + err_r * h, -1.0, 1.0)
+                ff_l = bemf_gain * omega_rl_ref * inv_vbat
+                ff_r = bemf_gain * omega_rr_ref * inv_vbat
+                u_l = _clamp(ff_l + p.esc_kp * err_l + p.esc_ki * self.esc_int_l, -1.0, 1.0)
+                u_r = _clamp(ff_r + p.esc_kp * err_r + p.esc_ki * self.esc_int_r, -1.0, 1.0)
+
+            bemf_l = bemf_gain * self.omega_rl
+            bemf_r = bemf_gain * self.omega_rr
+            r_ohm = max(0.05, p.motor_r_ohm)
+            i_l = _clamp((u_l * p.battery_v - bemf_l) / r_ohm, -p.max_motor_current_a, p.max_motor_current_a)
+            i_r = _clamp((u_r * p.battery_v - bemf_r) / r_ohm, -p.max_motor_current_a, p.max_motor_current_a)
+
+            tau_l = p.gear_ratio * p.drivetrain_eff * p.motor_kt_nm_per_a * i_l - p.motor_viscous_nm_s * self.omega_rl
+            tau_r = p.gear_ratio * p.drivetrain_eff * p.motor_kt_nm_per_a * i_r - p.motor_viscous_nm_s * self.omega_rr
+            self.motor_current_l_a = i_l
+            self.motor_current_r_a = i_r
+            self.motor_torque_l_nm = tau_l
+            self.motor_torque_r_nm = tau_r
+
+            # 5. Dynamic normal load transfer across all 4 wheels
+            weight_norm = m * G_MPS2 * g_cos
+            dfz_lon = m * (self.ax + G_MPS2 * g_sin) * p.cg_height_m / l_w
+            fz_front = weight_norm * (l_r / l_w) - dfz_lon
+            fz_rear = weight_norm * (l_f / l_w) + dfz_lon
+
+            dfz_lat_tot = m * self.ay * p.cg_height_m / t_w
+            r_roll = _clamp(p.front_roll_stiffness_ratio, 0.1, 0.9)
+            dfz_lat_f = dfz_lat_tot * r_roll
+            dfz_lat_r = dfz_lat_tot * (1.0 - r_roll)
+
+            fz_min = 0.05 * (m * G_MPS2 * 0.25)
+            fz_fl = max(fz_min, 0.5 * fz_front - dfz_lat_f)
+            fz_fr = max(fz_min, 0.5 * fz_front + dfz_lat_f)
+            fz_rl = max(fz_min, 0.5 * fz_rear - dfz_lat_r)
+            fz_rr = max(fz_min, 0.5 * fz_rear + dfz_lat_r)
+            self.wheel_fz_n = (fz_fl, fz_fr, fz_rl, fz_rr)
+
+            # 6. 4-wheel combined-slip Pacejka tire forces + Kamm friction circle
+            steers = (self.steer_fl, self.steer_fr, 0.0, 0.0)
+            fzs = (fz_fl, fz_fr, fz_rl, fz_rr)
+            speed_mag = math.hypot(self.vx, self.vy)
+            slip_atten = min(1.0, speed_mag / 0.05)
+
+            sum_fx = 0.0
+            sum_fy = 0.0
+            sum_mz = 0.0
+            d_fy_dvy_sum = 0.0
+            d_mz_dr_sum = 0.0
+            d_fx_dvx_sum = 0.0
+            # Track per-wheel tire drive force & linearized rotational stiffness for stable implicit update
+            fx_drive_rear = [0.0, 0.0]
+            kappa_rear = [0.0, 0.0]
+            denom_k_rear = [0.18, 0.18]
+            f_lim_rear = [0.0, 0.0]
+            sat_rear = [1.0, 1.0]
+
+            for idx in range(4):
+                xi, yi = wheel_positions[idx]
+                delta = steers[idx]
+                fz = fzs[idx]
+
+                # Local wheel-hub velocity in body frame
+                v_hx = self.vx - self.yaw_rate * yi
+                v_hy = self.vy + self.yaw_rate * xi
+
+                cd, sd = math.cos(delta), math.sin(delta)
+                v_wx = v_hx * cd + v_hy * sd
+                v_wy = -v_hx * sd + v_hy * cd
+
+                # Lateral slip angle (smoothly regularized at low speed)
+                v_reg = max(abs(v_wx), 0.18)
+                alpha = -math.atan2(v_wy, v_reg) * slip_atten
+                fy0 = mu * fz * math.sin(p.tire_c_lat * math.atan(p.tire_b_lat * alpha))
+
+                # Longitudinal force & rolling resistance
+                f_rr = c_rr * fz * math.tanh(v_wx / 0.05)
+                if idx >= 2:
+                    omega_w = self.omega_rl if idx == 2 else self.omega_rr
+                    v_rim = omega_w * r_w
+                    denom_k = max(abs(v_wx), abs(v_rim), 0.18)
+                    denom_k_rear[idx - 2] = denom_k
+                    f_lim_rear[idx - 2] = mu * fz
+                    kappa = _clamp((v_rim - v_wx) / denom_k, -1.5, 1.5)
+                    kappa_rear[idx - 2] = kappa
+                    fx_tire = mu * fz * math.sin(p.tire_c_lon * math.atan(p.tire_b_lon * kappa))
+                    fx0 = fx_tire - f_rr
+                else:
+                    fx_tire = 0.0
+                    fx0 = -f_rr
+
+                # Kamm friction circle saturation
+                f_lim = mu * fz
+                f_mag = math.hypot(fx0, fy0)
+                usage = f_mag / max(1e-6, f_lim)
+                if usage > max_usage:
+                    max_usage = usage
+                if f_mag > 0.98 * f_lim:
+                    any_limited = True
+                if f_mag > f_lim and f_mag > 1e-9:
+                    scale = f_lim / f_mag
+                    fx = fx0 * scale
+                    fy = fy0 * scale
+                    fx_tire_eff = fx_tire * scale
+                else:
+                    scale = 1.0
+                    fx = fx0
+                    fy = fy0
+                    fx_tire_eff = fx_tire
+
+                if idx >= 2:
+                    fx_drive_rear[idx - 2] = fx_tire_eff
+                    sat_rear[idx - 2] = scale
+                    # Linearized longitudinal tire slope d(Fx)/d(vx) for implicit stability
+                    bk_x = p.tire_b_lon * abs(kappa_rear[idx - 2])
+                    slp_x = (p.tire_c_lon * p.tire_b_lon / (1.0 + bk_x * bk_x)) * math.cos(
+                        p.tire_c_lon * math.atan(bk_x)
+                    )
+                    d_fx_dvx_sum += max(0.0, f_lim * scale * slp_x / denom_k_rear[idx - 2])
+
+                # Linearized lateral tire cornering stiffness C_alpha for implicit (vy, yaw_rate) stability
+                ba_y = p.tire_b_lat * abs(alpha)
+                slp_y = (p.tire_c_lat * p.tire_b_lat / (1.0 + ba_y * ba_y)) * math.cos(
+                    p.tire_c_lat * math.atan(ba_y)
+                )
+                c_alpha = max(0.0, f_lim * scale * slp_y * slip_atten / v_reg)
+                d_fy_dvy_sum += c_alpha * (cd * cd)
+                d_mz_dr_sum += c_alpha * (xi * xi * cd * cd + yi * yi * sd * sd)
+
+                # Rotate wheel-frame forces back to body frame
+                fbx = fx * cd - fy * sd
+                fby = fx * sd + fy * cd
+                sum_fx += fbx
+                sum_fy += fby
+                sum_mz += xi * fby - yi * fbx
+
+            self.wheel_slip_l = kappa_rear[0]
+            self.wheel_slip_r = kappa_rear[1]
+
+            # Implicit (Backward-Euler linearized) rear wheel rotational dynamics:
+            # includes back-EMF + active ESC proportional feedback + linearized Pacejka slope
+            # so wheel speed is unconditionally stable at any speed (zero limit-cycle ringing).
+            d_bemf_d_omega = (
+                p.gear_ratio
+                * p.drivetrain_eff
+                * p.motor_kt_nm_per_a
+                * (bemf_gain + p.esc_kp * p.battery_v)
+                / r_ohm
+                + p.motor_viscous_nm_s
+            )
+            max_omega = (p.max_speed_mps * 1.45) / r_w
+            min_omega = -(p.max_reverse_mps * 1.45) / r_w
+            for side in (0, 1):
+                tau_s = tau_l if side == 0 else tau_r
+                omega_s = self.omega_rl if side == 0 else self.omega_rr
+                i_s = i_l if side == 0 else i_r
+                # Only include motor back-EMF damping when current isn't rail-clamped
+                d_mot = d_bemf_d_omega if abs(i_s) < 0.99 * p.max_motor_current_a else p.motor_viscous_nm_s
+                # Linearized Pacejka slope d(Fx_tire)/d(omega)
+                k_abs = abs(kappa_rear[side])
+                bk = p.tire_b_lon * k_abs
+                slope_norm = (p.tire_c_lon * p.tire_b_lon / (1.0 + bk * bk)) * math.cos(
+                    p.tire_c_lon * math.atan(bk)
+                )
+                d_fx_d_omega = max(0.0, f_lim_rear[side] * sat_rear[side] * slope_norm * (r_w / denom_k_rear[side]))
+                denom_imp = i_w + h * (d_mot + r_w * d_fx_d_omega)
+                d_omega = (tau_s - fx_drive_rear[side] * r_w) / max(1e-8, denom_imp)
+                omega_next = _clamp(omega_s + d_omega * h, min_omega, max_omega)
+                if side == 0:
+                    self.omega_rl = omega_next
+                else:
+                    self.omega_rr = omega_next
+
+            # 7. Rigid-body planar equations of motion (CG frame) with Backward-Euler tire damping
+            f_aero = 0.5 * AIR_DENSITY * p.aero_cda * self.vx * abs(self.vx)
+            f_grade = m * G_MPS2 * g_sin
+
+            dvx_num = (sum_fx - f_aero - f_grade) + m * self.vy * self.yaw_rate
+            dvy_num = sum_fy - m * self.vx * self.yaw_rate
+            dr_num = sum_mz
+
+            self.vx = _clamp(
+                self.vx + dvx_num * h / (m + h * d_fx_dvx_sum),
+                -p.max_reverse_mps * 1.15,
+                p.max_speed_mps * 1.15,
+            )
+            self.vy = _clamp(self.vy + dvy_num * h / (m + h * d_fy_dvy_sum), -1.5, 1.5)
+            self.yaw_rate = _clamp(self.yaw_rate + dr_num * h / (i_z + h * d_mz_dr_sum), -12.0, 12.0)
+
+            # Smooth low-speed kinematic blend below 0.16 m/s (eliminates low-speed slip jitter)
+            abs_vx = abs(self.vx)
+            if abs_vx < 0.16:
+                w_kin = _clamp((0.16 - abs_vx) / 0.10, 0.0, 1.0)
+                r_kin = (self.vx / l_w) * math.tan(self.steer)
+                vy_kin = r_kin * l_r
+                self.yaw_rate = (1.0 - w_kin) * self.yaw_rate + w_kin * r_kin
+                self.vy = (1.0 - w_kin) * self.vy + w_kin * vy_kin
+
+            # Update rear-axle midpoint world pose (midpoint yaw integration)
+            v_rx = self.vx
+            v_ry = self.vy - self.yaw_rate * l_r
+            yaw_mid = self.yaw + 0.5 * self.yaw_rate * h
+            cm, sm = math.cos(yaw_mid), math.sin(yaw_mid)
+            self.x += (v_rx * cm - v_ry * sm) * h
+            self.y += (v_rx * sm + v_ry * cm) * h
+            self.yaw = wrap_angle(self.yaw + self.yaw_rate * h)
+
+            # Filtered chassis accelerations (in body frame, for load transfer & pitch/roll)
+            ax_inst = (sum_fx - f_aero - f_grade) / m
+            ay_inst = sum_fy / m
+            self.ax = 0.65 * self.ax + 0.35 * ax_inst
+            self.ay = 0.65 * self.ay + 0.35 * ay_inst
+
+        self.v = self.vx
+        self.wheel_speed_mps = 0.5 * (self.omega_rl + self.omega_rr) * r_w
+        self.friction_usage_pct = round(min(100.0, max_usage * 100.0), 1)
+        self.traction_limited = any_limited
+        if math.hypot(self.vx, self.vy) > 0.05:
+            self.slip_angle_deg = math.degrees(math.atan2(self.vy, max(0.05, abs(self.vx))))
+        else:
+            self.slip_angle_deg = 0.0
+        self.body_pitch_dyn_deg = _clamp(-self.ax * 0.45, -2.5, 2.5)
+        self.body_roll_dyn_deg = _clamp(self.ay * 0.65, -3.5, 3.5)
+        return self.yaw_rate
 
     def obb_corners(self) -> list[tuple[float, float]]:
         x_f = self.params.wheelbase_m + self.params.front_overhang_m

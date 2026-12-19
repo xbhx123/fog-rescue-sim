@@ -121,8 +121,8 @@ export class DualViewportRenderer {
 
     const fx = Math.cos(frame.yaw_rad);
     const fz = -Math.sin(frame.yaw_rad);
-    const camX = frame.x_3d + 0.14 * fx;
-    const camZ = frame.z_3d + 0.14 * fz;
+    const camX = frame.x_3d + 0.145 * fx;
+    const camZ = frame.z_3d + 0.145 * fz;
     const camY = this.camCfg.camHeightM + frame.bump_heave_m;
 
     const pitchRad = THREE.MathUtils.degToRad(this.camCfg.pitchDeg + frame.bump_pitch_deg);

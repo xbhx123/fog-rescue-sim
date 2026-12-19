@@ -971,50 +971,61 @@ export class WorldScene {
   }
 
   private buildCar(): void {
+    // 30x30 cm competition envelope: 0.290 x 0.220 x 0.145 m, L=0.190 m, T=0.186 m, r_w=0.030 m
     const body = new THREE.Mesh(
-      new THREE.BoxGeometry(0.28, 0.055, 0.20),
+      new THREE.BoxGeometry(0.29, 0.052, 0.20),
       new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.4 })
     );
-    body.position.set(0.09, 0.045, 0);
+    body.position.set(0.095, 0.046, 0);
     body.castShadow = true;
     this.carGroup.add(body);
 
     const mast = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.007, 0.007, 0.08, 8),
+      new THREE.CylinderGeometry(0.007, 0.007, 0.075, 8),
       new THREE.MeshStandardMaterial({ color: 0x94a3b8 })
     );
-    mast.position.set(0.07, 0.105, 0);
+    mast.position.set(0.075, 0.104, 0);
     this.carGroup.add(mast);
 
     const irBoard = new THREE.Mesh(
       new THREE.BoxGeometry(0.08, 0.006, 0.08),
       new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.6 })
     );
-    irBoard.position.set(0.07, 0.144, 0);
+    irBoard.position.set(0.075, 0.142, 0);
     this.carGroup.add(irBoard);
 
     // F15-style asymmetric 4-LED roof IR marker domes (total height <= 0.15 m)
     const ledGeo = new THREE.SphereGeometry(0.006, 10, 8);
     const ledMat = new THREE.MeshBasicMaterial({ color: 0xff2244 });
     const ledCoords: Array<[number, number]> = [
-      [0.042, -0.028],
-      [0.098, -0.028],
-      [0.042, 0.028],
-      [0.088, 0.022],
+      [0.047, -0.028],
+      [0.103, -0.028],
+      [0.047, 0.028],
+      [0.093, 0.022],
     ];
     for (const [lx, lz] of ledCoords) {
       const led = new THREE.Mesh(ledGeo, ledMat);
-      led.position.set(lx, 0.146, lz);
+      led.position.set(lx, 0.144, lz);
       this.carGroup.add(led);
     }
 
-    // Dark front bumper bar
+    // Dark front bumper bar at x = +0.238 m
     const bumper = new THREE.Mesh(
       new THREE.BoxGeometry(0.012, 0.018, 0.19),
       new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 })
     );
-    bumper.position.set(0.228, 0.026, 0);
+    bumper.position.set(0.238, 0.026, 0);
     this.carGroup.add(bumper);
+
+    // Dual rear BLDC motor housings flanking rear axle inboard of RL/RR wheels
+    const motorGeo = new THREE.CylinderGeometry(0.016, 0.016, 0.040, 14);
+    motorGeo.rotateX(Math.PI / 2);
+    const motorMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.75, roughness: 0.3 });
+    const motorL = new THREE.Mesh(motorGeo, motorMat);
+    motorL.position.set(0.0, 0.030, -0.052);
+    const motorR = new THREE.Mesh(motorGeo, motorMat);
+    motorR.position.set(0.0, 0.030, 0.052);
+    this.carGroup.add(motorL, motorR);
 
     // 15-beam front ToF range fan (LAYER_GLOBAL_ONLY, unaffected by fog)
     const numBeams = 15;
@@ -1024,8 +1035,8 @@ export class WorldScene {
       const ang = -halfFov + frac * (2 * halfFov);
       this.tofAngles.push(ang);
       const geo = new THREE.BufferGeometry().setFromPoints([
-        new THREE.Vector3(0.23, 0.045, 0),
-        new THREE.Vector3(0.23 + 1.2 * Math.cos(ang), 0.045, -1.2 * Math.sin(ang)),
+        new THREE.Vector3(0.24, 0.045, 0),
+        new THREE.Vector3(0.24 + 1.2 * Math.cos(ang), 0.045, -1.2 * Math.sin(ang)),
       ]);
       const line = new THREE.Line(
         geo,
@@ -1036,20 +1047,20 @@ export class WorldScene {
     }
     this.carGroup.add(this.tofGroup);
 
-    const wheelGeo = new THREE.CylinderGeometry(0.028, 0.028, 0.02, 16);
+    const wheelGeo = new THREE.CylinderGeometry(0.030, 0.030, 0.028, 16);
     wheelGeo.rotateX(Math.PI / 2);
-    const wheelMat = new THREE.MeshStandardMaterial({ color: 0x0f172a });
+    const wheelMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.85 });
     const rl = new THREE.Mesh(wheelGeo, wheelMat);
-    rl.position.set(0.0, 0.028, -0.105);
+    rl.position.set(0.0, 0.030, -0.093);
     const rr = new THREE.Mesh(wheelGeo, wheelMat);
-    rr.position.set(0.0, 0.028, 0.105);
+    rr.position.set(0.0, 0.030, 0.093);
     this.carGroup.add(rl, rr);
 
     const fl = new THREE.Mesh(wheelGeo, wheelMat);
-    this.flWheel.position.set(0.18, 0.028, -0.105);
+    this.flWheel.position.set(0.19, 0.030, -0.093);
     this.flWheel.add(fl);
     const fr = new THREE.Mesh(wheelGeo, wheelMat);
-    this.frWheel.position.set(0.18, 0.028, 0.105);
+    this.frWheel.position.set(0.19, 0.030, 0.093);
     this.frWheel.add(fr);
     this.carGroup.add(this.flWheel, this.frWheel);
 
@@ -1088,9 +1099,10 @@ export class WorldScene {
     this.carGroup.rotation.y = frame.yaw_rad;
     this.carGroup.rotation.z = THREE.MathUtils.degToRad(frame.bump_pitch_deg);
     this.carGroup.rotation.x = THREE.MathUtils.degToRad(frame.bump_roll_deg);
-    const steerRad = THREE.MathUtils.degToRad(frame.steer_deg);
-    this.flWheel.rotation.y = steerRad;
-    this.frWheel.rotation.y = steerRad;
+    const flRad = THREE.MathUtils.degToRad(frame.steer_fl_deg ?? frame.steer_deg);
+    const frRad = THREE.MathUtils.degToRad(frame.steer_fr_deg ?? frame.steer_deg);
+    this.flWheel.rotation.y = flRad;
+    this.frWheel.rotation.y = frRad;
 
     // Update animated crossing pedestrian
     if (this.pedestrianGroup.children.length > 0) {
@@ -1109,7 +1121,7 @@ export class WorldScene {
         const ang = this.tofAngles[i];
         const line = this.tofLines[i];
         const posAttr = line.geometry.getAttribute("position") as THREE.BufferAttribute;
-        posAttr.setXYZ(1, 0.23 + d * Math.cos(ang), 0.045, -d * Math.sin(ang));
+        posAttr.setXYZ(1, 0.24 + d * Math.cos(ang), 0.045, -d * Math.sin(ang));
         posAttr.needsUpdate = true;
         const mat = line.material as THREE.LineBasicMaterial;
         if (d < 0.35) {

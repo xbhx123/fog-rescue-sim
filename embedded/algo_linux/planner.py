@@ -167,13 +167,13 @@ class AutonomousMissionPlanner:
         steer_cmd = 0.0
 
         if self.state == "APPROACH_CROSSWALK":
-            v_cmd = 0.24
+            v_cmd = 0.18
             steer_cmd = (
                 self._steer_hp_damped(perc.lane_error, gyro, kp=1.10)
                 if perc.lane_valid
                 else self._heading_steer(0.0, gyro)
             )
-            if (perc.ped_detected and perc.ped_cx > 0.20) or perc.tof_center_m < 0.48:
+            if (perc.ped_detected and perc.ped_cx > 0.16) or perc.tof_min_m < 0.46:
                 self.state = "YIELD_PEDESTRIAN"
                 self._yield_clear_s = 0.0
                 v_cmd = 0.0
@@ -236,7 +236,7 @@ class AutonomousMissionPlanner:
             # so front bumper stays strictly inside y<=2.40m yellow border while clearing cylinder 2.
             if fog_d >= 0.72 and nearest_south < 0.85:
                 self._fog_obs2_seen = True
-                self._fog_lat_target_m = 0.100
+                self._fog_lat_target_m = 0.086
             elif nearest_north < 0.85 and not self._fog_obs2_seen:
                 self._fog_obs1_seen = True
                 self._fog_lat_target_m = -0.105
@@ -244,7 +244,7 @@ class AutonomousMissionPlanner:
                 self._fog_lat_target_m = 0.000
 
             lat_err = self._fog_lat_target_m - self._fog_lat_m
-            desired_yaw = self._fog_yaw_ref + _clamp(lat_err * 220.0, -26.0, 22.0)
+            desired_yaw = self._fog_yaw_ref + _clamp(lat_err * 220.0, -26.0, 18.0)
             steer_cmd = self._heading_steer(desired_yaw, gyro, gain=0.056, kd_hp=0.14)
 
             if not perc.in_fog and fog_d > 1.62:

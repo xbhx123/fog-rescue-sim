@@ -13,7 +13,7 @@ class ManualInput(BaseModel):
 
 
 class ControlCommand(BaseModel):
-    target_v_mps: float = Field(ge=-1.0, le=2.0)
+    target_v_mps: float = Field(ge=-1.5, le=3.0)
     target_steer_rad: float
 
 
@@ -63,3 +63,22 @@ class VehicleStateFrame(BaseModel):
     tof_min_range_m: float = 1.20
     tof_ranges_m: list[float] = Field(default_factory=list)
     yaw_rate_rad_s: float = 0.0
+    # 4-wheel Ackermann + dual rear BLDC physical telemetry
+    vx_mps: float = 0.0
+    vy_mps: float = 0.0
+    slip_angle_deg: float = 0.0
+    ax_mps2: float = 0.0
+    ay_mps2: float = 0.0
+    steer_fl_deg: float = 0.0
+    steer_fr_deg: float = 0.0
+    motor_rpm_l: float = 0.0
+    motor_rpm_r: float = 0.0
+    motor_current_l_a: float = 0.0
+    motor_current_r_a: float = 0.0
+    motor_torque_l_nm: float = 0.0
+    motor_torque_r_nm: float = 0.0
+    wheel_slip_l: float = 0.0
+    wheel_slip_r: float = 0.0
+    surface_mu: float = 0.85
+    friction_usage_pct: float = 0.0
+    traction_limited: bool = False

@@ -30,6 +30,23 @@ class HilConfigBody(BaseModel):
     fpv_delay_ms: float | None = None
 
 
+class PhysicsConfigBody(BaseModel):
+    length_m: float | None = None
+    width_m: float | None = None
+    wheelbase_m: float | None = None
+    track_width_m: float | None = None
+    mass_kg: float | None = None
+    mu_track: float | None = None
+    mu_offroad: float | None = None
+    mu_bumpy: float | None = None
+    mu_mound: float | None = None
+    battery_v: float | None = None
+    gear_ratio: float | None = None
+    max_motor_current_a: float | None = None
+    max_steer_deg: float | None = None
+    diff_mode: str | None = None
+
+
 class SimServerState:
     def __init__(self) -> None:
         self.engine = SimulationEngine(TRACK_PATH, dt_s=0.02, agent_id="demo_autopilot", target_bay="4")
@@ -188,6 +205,21 @@ async def set_hil_config(body: HilConfigBody) -> dict[str, Any]:
     if body.fpv_delay_ms is not None:
         sim_state.fpv_broker.set_delay_ms(body.fpv_delay_ms)
     return await get_hil_status()
+
+
+@app.get("/api/physics")
+async def get_physics() -> dict[str, Any]:
+    return sim_state.engine.get_physics_config()
+
+
+@app.post("/api/physics")
+async def set_physics(body: PhysicsConfigBody) -> dict[str, Any]:
+    updates = body.model_dump(exclude_none=True)
+    if "diff_mode" in updates and updates["diff_mode"] not in ("ackermann_ediff", "locked", "open"):
+        raise HTTPException(status_code=400, detail=f"Invalid diff_mode: {updates['diff_mode']}")
+    cfg = sim_state.engine.update_physics_params(updates)
+    await sim_state.broadcast()
+    return cfg
 
 
 @app.get("/api/fpv/latest.jpg")

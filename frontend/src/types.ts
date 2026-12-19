@@ -240,6 +240,24 @@ export interface VehicleStateFrame {
   tof_min_range_m: number;
   tof_ranges_m: number[];
   yaw_rate_rad_s?: number;
+  vx_mps?: number;
+  vy_mps?: number;
+  slip_angle_deg?: number;
+  ax_mps2?: number;
+  ay_mps2?: number;
+  steer_fl_deg?: number;
+  steer_fr_deg?: number;
+  motor_rpm_l?: number;
+  motor_rpm_r?: number;
+  motor_current_l_a?: number;
+  motor_current_r_a?: number;
+  motor_torque_l_nm?: number;
+  motor_torque_r_nm?: number;
+  wheel_slip_l?: number;
+  wheel_slip_r?: number;
+  surface_mu?: number;
+  friction_usage_pct?: number;
+  traction_limited?: boolean;
 }
 
 export interface CameraConfig {

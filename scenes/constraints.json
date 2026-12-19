@@ -60,16 +60,28 @@
       ]
     },
     "assumed_demo_model": {
-      "length_m": 0.28,
+      "length_m": 0.29,
       "width_m": 0.22,
-      "wheelbase_m": 0.18,
+      "height_m": 0.145,
+      "wheelbase_m": 0.19,
+      "track_width_m": 0.186,
       "front_overhang_m": 0.05,
       "rear_overhang_m": 0.05,
-      "max_steer_deg": 32.0,
-      "max_steer_rate_deg_s": 180.0,
+      "wheel_radius_m": 0.03,
+      "mass_kg": 1.85,
+      "drive_type": "dual_rear_bldc_ediff",
+      "battery_v": 11.1,
+      "gear_ratio": 5.5,
+      "max_motor_current_a": 8.0,
+      "mu_track": 0.85,
+      "mu_offroad": 0.72,
+      "mu_bumpy": 0.58,
+      "max_steer_deg": 34.0,
+      "max_inner_wheel_steer_deg": 42.0,
+      "max_steer_rate_deg_s": 240.0,
       "reference_point": "rear_axle_midpoint",
       "status": "engineering_assumption",
-      "note": "满足地面最小覆盖矩形两边各 <= 0.30 m 的示范阿克曼参数，可按实车标定替换。"
+      "note": "满足 30x30x15 cm 赛规包络的双后置无刷电机四轮阿克曼动力学参数（含载荷转移、Pacejka 轮胎力与摩擦圆约束），可通过 /api/physics 动态标定。"
     }
   },
   "arena": {

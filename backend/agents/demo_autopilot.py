@@ -16,7 +16,7 @@ class DemoAutopilotAgent(BaseAgent):
     display_name = "视频同款自动驾驶（F14/V02 全流程）"
     description = "按官方 F14/V02 演示路线顺序自主行驶：左上入弯穿雾 → 右外直道 → 底直道红牌/QR → 内下支路 → A B 竖道 → 车位通道 → 前向左转入库并完成停靠倒计时。"
 
-    def __init__(self, wheelbase_m: float = 0.18) -> None:
+    def __init__(self, wheelbase_m: float = 0.19) -> None:
         self.wheelbase_m = wheelbase_m
         self.target_bay_label = "4"
         self.waypoints: list[dict[str, Any]] = []
@@ -162,8 +162,8 @@ class DemoAutopilotAgent(BaseAgent):
             ay = turn_cy + r_park * math.sin(ang)
             add_pt(ax, ay, f"⑦ 左转入库 {self.target_bay_label} 号车位 (F14 #248-#278)", 0.24, 0.18)
 
-        # Final straight segment into bay center so vehicle OBB sits completely inside bay
-        y_stop = float(bay["y1_m"]) - 0.075  # 1.57 - 0.075 = 1.495 m -> front 1.265 >= 1.26, rear 1.545 <= 1.57
+        # Final straight segment into bay center so 0.29m vehicle OBB sits completely inside 0.31m bay
+        y_stop = float(bay["y1_m"]) - 0.065  # 1.57 - 0.065 = 1.505 m -> front 1.265 >= 1.26, rear 1.555 <= 1.57
         add_interp(
             cx_bay,
             turn_cy,

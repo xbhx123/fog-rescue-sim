@@ -19,9 +19,9 @@ static float approachf(float cur, float tgt, float max_step) {
 void ctrl_core_init(ctrl_state_t *st, uint32_t now_ms) {
     if (!st) return;
     memset(st, 0, sizeof(*st));
-    st->params.max_fwd_v_mps = 1.20f;
-    st->params.max_rev_v_mps = -0.50f;
-    st->params.max_steer_rad = 32.0f * (3.14159265358979f / 180.0f);
+    st->params.max_fwd_v_mps = 2.20f;
+    st->params.max_rev_v_mps = -0.80f;
+    st->params.max_steer_rad = 34.0f * (3.14159265358979f / 180.0f);
     st->params.max_dv_per_step = 0.05f;       /* 5.0 m/s^2 at 100 Hz */
     st->params.max_dsteer_per_step = 0.045f;  /* ~258 deg/s at 100 Hz */
     st->params.tof_estop_dist_m = 0.14f;

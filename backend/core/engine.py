@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any, Literal
 
@@ -43,8 +44,11 @@ class SimulationEngine:
         self.fog_enabled = True
         self.running = False
 
-        self.demo_agent = DemoAutopilotAgent()
-        self.manual_agent = ManualKeyboardAgent()
+        self.vehicle_params = VehicleParams()
+        self.demo_agent = DemoAutopilotAgent(wheelbase_m=self.vehicle_params.wheelbase_m)
+        self.manual_agent = ManualKeyboardAgent(
+            max_speed_mps=1.40, max_steer_deg=self.vehicle_params.max_steer_deg
+        )
         self.hil_agent = ExternalHilAgent()
         self.algo_v1_status = "视觉v1 · 就绪"
         self.last_yaw_rate_rad_s = 0.0
@@ -53,8 +57,44 @@ class SimulationEngine:
         self.spawn_map: dict[str, dict[str, Any]] = {
             sp["id"]: sp for sp in self.track.get("spawn_points", [])
         }
-        self.vehicle = AckermannVehicle(x=0.24, y=1.80, yaw=0.5 * math.pi, params=VehicleParams())
+        self.vehicle = AckermannVehicle(
+            x=0.24, y=1.80, yaw=0.5 * math.pi, params=self.vehicle_params
+        )
         self.reset()
+
+    def get_physics_config(self) -> dict[str, Any]:
+        """Return active 4-wheel Ackermann + dual rear BLDC params and derived specs."""
+        return {
+            "params": asdict(self.vehicle_params),
+            "derived": self.vehicle_params.derived_specs(),
+            "telemetry": {
+                "vx_mps": round(self.vehicle.vx, 4),
+                "vy_mps": round(self.vehicle.vy, 4),
+                "slip_angle_deg": round(self.vehicle.slip_angle_deg, 2),
+                "ax_mps2": round(self.vehicle.ax, 3),
+                "ay_mps2": round(self.vehicle.ay, 3),
+                "steer_fl_deg": round(math.degrees(self.vehicle.steer_fl), 2),
+                "steer_fr_deg": round(math.degrees(self.vehicle.steer_fr), 2),
+                "wheel_fz_n": [round(x, 3) for x in self.vehicle.wheel_fz_n],
+                "surface_mu": round(self.vehicle.surface_mu, 3),
+                "friction_usage_pct": self.vehicle.friction_usage_pct,
+                "traction_limited": self.vehicle.traction_limited,
+            },
+        }
+
+    def update_physics_params(self, updates: dict[str, Any]) -> dict[str, Any]:
+        """Update whitelisted VehicleParams fields at runtime and sync agents."""
+        valid_fields = set(asdict(self.vehicle_params).keys())
+        for key, value in updates.items():
+            if value is not None and key in valid_fields:
+                if key == "diff_mode" and value not in ("ackermann_ediff", "locked", "open"):
+                    continue
+                setattr(self.vehicle_params, key, value)
+        self.vehicle.params = self.vehicle_params
+        self.demo_agent.wheelbase_m = self.vehicle_params.wheelbase_m
+        self.manual_agent.max_steer_rad = math.radians(self.vehicle_params.max_steer_deg)
+        self.last_frame = self._build_frame()
+        return self.get_physics_config()
 
     def reload_track(self) -> None:
         self.track, self.validation = load_and_build_track(self.track_path)
@@ -134,7 +174,9 @@ class SimulationEngine:
             x0, y0, yaw0 = float(default_sp["x_m"]), float(default_sp["y_m"]), float(default_sp["yaw_rad"])
             init_v = 0.0
 
-        self.vehicle = AckermannVehicle(x=x0, y=y0, yaw=yaw0, v=init_v, steer=0.0, params=VehicleParams())
+        self.vehicle = AckermannVehicle(
+            x=x0, y=y0, yaw=yaw0, v=init_v, steer=0.0, params=self.vehicle_params
+        )
         self.last_frame = self._build_frame()
         return self.last_frame
 
@@ -167,9 +209,9 @@ class SimulationEngine:
         return {
             "flags": flags,
             "sim_time_ms": int(round(f.time_s * 1000.0)),
-            "wheel_speed_mps": f.v_mps,
+            "wheel_speed_mps": round(self.vehicle.wheel_speed_mps, 4),
             "steer_angle_rad": math.radians(f.steer_deg),
-            "imu_yaw_rate_rad_s": f.yaw_rate_rad_s,
+            "imu_yaw_rate_rad_s": round(self.vehicle.yaw_rate, 4),
             "imu_pitch_deg": f.bump_pitch_deg,
             "imu_roll_deg": f.bump_roll_deg,
             "imu_accel_z_g": round(accel_z_g, 4),
@@ -406,8 +448,14 @@ class SimulationEngine:
             obstacle_hit=obstacle_hit,
             min_obstacle_clearance_m=min_clearance,
             on_bumpy_road=on_bumpy,
-            bump_pitch_deg=round(bump_pitch_deg + mound_pitch_deg, 3),
-            bump_roll_deg=bump_roll_deg,
+            bump_pitch_deg=round(
+                max(-8.0, min(8.0, bump_pitch_deg + mound_pitch_deg + self.vehicle.body_pitch_dyn_deg)),
+                3,
+            ),
+            bump_roll_deg=round(
+                max(-8.0, min(8.0, bump_roll_deg + self.vehicle.body_roll_dyn_deg)),
+                3,
+            ),
             bump_heave_m=round(bump_heave_m + mound_heave_m, 5),
             pedestrian_x_m=round(self.ped_x, 4),
             pedestrian_y_m=round(self.ped_y, 4),
@@ -418,6 +466,24 @@ class SimulationEngine:
             tof_min_range_m=tof_min_range_m,
             tof_ranges_m=tof_ranges_m,
             yaw_rate_rad_s=round(self.last_yaw_rate_rad_s, 4),
+            vx_mps=round(self.vehicle.vx, 4),
+            vy_mps=round(self.vehicle.vy, 4),
+            slip_angle_deg=round(self.vehicle.slip_angle_deg, 2),
+            ax_mps2=round(self.vehicle.ax, 3),
+            ay_mps2=round(self.vehicle.ay, 3),
+            steer_fl_deg=round(math.degrees(self.vehicle.steer_fl), 2),
+            steer_fr_deg=round(math.degrees(self.vehicle.steer_fr), 2),
+            motor_rpm_l=round(self.vehicle.omega_rl * self.vehicle_params.gear_ratio * (60.0 / (2.0 * math.pi)), 1),
+            motor_rpm_r=round(self.vehicle.omega_rr * self.vehicle_params.gear_ratio * (60.0 / (2.0 * math.pi)), 1),
+            motor_current_l_a=round(self.vehicle.motor_current_l_a, 3),
+            motor_current_r_a=round(self.vehicle.motor_current_r_a, 3),
+            motor_torque_l_nm=round(self.vehicle.motor_torque_l_nm, 4),
+            motor_torque_r_nm=round(self.vehicle.motor_torque_r_nm, 4),
+            wheel_slip_l=round(self.vehicle.wheel_slip_l, 4),
+            wheel_slip_r=round(self.vehicle.wheel_slip_r, 4),
+            surface_mu=round(self.vehicle.surface_mu, 3),
+            friction_usage_pct=self.vehicle.friction_usage_pct,
+            traction_limited=self.vehicle.traction_limited,
         )
 
     def step(self) -> VehicleStateFrame:
@@ -446,8 +512,27 @@ class SimulationEngine:
             self.demo_stage = "手动试驾"
 
         _, _, on_bumpy, _, _, _ = self._check_obstacles_and_bumps()
-        target_v = cmd.target_v_mps * (0.88 if on_bumpy else 1.0)
-        self.last_yaw_rate_rad_s = self.vehicle.step(target_v, cmd.target_steer_rad, self.dt_s)
+        on_mound, _, mound_pitch_deg = self._compute_mound_perturbation()
+        cur_road_id, _ = self._classify_location(self.vehicle.x, self.vehicle.y)
+        vp = self.vehicle_params
+        if on_bumpy:
+            surface_mu, rolling_rr = vp.mu_bumpy, vp.c_rr_bumpy
+        elif on_mound:
+            surface_mu, rolling_rr = vp.mu_mound, vp.c_rr_mound
+        elif cur_road_id == "off_road":
+            surface_mu, rolling_rr = vp.mu_offroad, vp.c_rr_offroad
+        else:
+            surface_mu, rolling_rr = vp.mu_track, vp.c_rr_track
+        grade_rad = math.radians(mound_pitch_deg)
+
+        self.last_yaw_rate_rad_s = self.vehicle.step(
+            cmd.target_v_mps,
+            cmd.target_steer_rad,
+            self.dt_s,
+            surface_mu=surface_mu,
+            rolling_rr=rolling_rr,
+            grade_rad=grade_rad,
+        )
         self.step_count += 1
         self.time_s = round(self.step_count * self.dt_s, 4)
         self._update_pedestrian()

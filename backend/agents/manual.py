@@ -14,7 +14,7 @@ class ManualKeyboardAgent(BaseAgent):
     display_name = "手动试驾（WASD / 方向键）"
     description = "在赛道拓扑上实时驾驶小车，对照第一视角与全局俯视图。"
 
-    def __init__(self, max_speed_mps: float = 0.75, max_steer_deg: float = 32.0) -> None:
+    def __init__(self, max_speed_mps: float = 1.40, max_steer_deg: float = 34.0) -> None:
         self.max_speed_mps = max_speed_mps
         self.max_steer_rad = math.radians(max_steer_deg)
         self._input = ManualInput()
