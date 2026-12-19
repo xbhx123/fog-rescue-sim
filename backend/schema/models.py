@@ -62,3 +62,4 @@ class VehicleStateFrame(BaseModel):
     on_low_mound: bool = False
     tof_min_range_m: float = 1.20
     tof_ranges_m: list[float] = Field(default_factory=list)
+    yaw_rate_rad_s: float = 0.0

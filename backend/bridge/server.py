@@ -1,17 +1,19 @@
-"""FastAPI + WebSocket server for track_v1 modeling, demo autopilot, and manual drive."""
+"""FastAPI + WebSocket + UDP HIL server for track_v1, demo autopilot, manual drive & dual-node SIL/HIL."""
 
 from __future__ import annotations
 
 import asyncio
+import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Response, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from backend.agents import AGENT_REGISTRY
+from backend.bridge.hil_bridge import FpvFrameBroker, HilUdpProtocol
 from backend.core.engine import SimulationEngine
 from backend.schema.models import ManualInput
 
@@ -23,10 +25,18 @@ class ResetBody(BaseModel):
     spawn_id: str | None = None
 
 
+class HilConfigBody(BaseModel):
+    fpv_delay_ms: float | None = None
+
+
 class SimServerState:
     def __init__(self) -> None:
         self.engine = SimulationEngine(TRACK_PATH, dt_s=0.02, agent_id="demo_autopilot", target_bay="4")
         self.clients: set[WebSocket] = set()
+        self.fpv_broker = FpvFrameBroker(delay_ms=0.0)
+        self.hil_proto: HilUdpProtocol | None = None
+        self.hil_transport: asyncio.DatagramTransport | None = None
+        self.hil_udp_port = int(os.environ.get("HIL_UDP_PORT", "9001"))
         self._task: asyncio.Task[None] | None = None
 
     async def broadcast(self) -> None:
@@ -46,10 +56,14 @@ class SimServerState:
         while True:
             if self.engine.running:
                 self.engine.step()
+                if self.hil_proto is not None:
+                    self.hil_proto.broadcast_sensors()
                 if self.engine.step_count % 2 == 0 or not self.engine.running:
                     await self.broadcast()
                 await asyncio.sleep(self.engine.dt_s)
             else:
+                if self.hil_proto is not None:
+                    self.hil_proto.broadcast_sensors()
                 await asyncio.sleep(0.03)
 
 
@@ -58,6 +72,18 @@ sim_state = SimServerState()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    loop = asyncio.get_running_loop()
+    try:
+        transport, protocol = await loop.create_datagram_endpoint(
+            lambda: HilUdpProtocol(sim_state.engine),
+            local_addr=("127.0.0.1", sim_state.hil_udp_port),
+        )
+        sim_state.hil_transport = transport  # type: ignore[assignment]
+        sim_state.hil_proto = protocol  # type: ignore[assignment]
+    except OSError:
+        sim_state.hil_transport = None
+        sim_state.hil_proto = None
+
     sim_state._task = asyncio.create_task(sim_state.run_loop())
     try:
         yield
@@ -68,9 +94,13 @@ async def lifespan(app: FastAPI):
                 await sim_state._task
             except asyncio.CancelledError:
                 pass
+        if sim_state.hil_transport is not None:
+            sim_state.hil_transport.close()
+            sim_state.hil_transport = None
+            sim_state.hil_proto = None
 
 
-app = FastAPI(title="Fog Rescue Sim - Demo Autopilot", version="0.3.0", lifespan=lifespan)
+app = FastAPI(title="Fog Rescue Sim - Dual-Node SIL/HIL", version="0.4.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -88,6 +118,7 @@ async def health() -> dict[str, Any]:
         "agent_id": sim_state.engine.agent_id,
         "target_bay": sim_state.engine.target_bay,
         "running": sim_state.engine.running,
+        "hil_udp_port": sim_state.hil_udp_port if sim_state.hil_proto else None,
     }
 
 
@@ -117,6 +148,31 @@ async def get_track() -> dict[str, Any]:
     }
 
 
+@app.get("/api/hil/status")
+async def get_hil_status() -> dict[str, Any]:
+    return {
+        "agent_id": sim_state.engine.agent_id,
+        "udp_port": sim_state.hil_udp_port if sim_state.hil_proto else None,
+        "ctrl": sim_state.hil_proto.status() if sim_state.hil_proto else {"peer_connected": False},
+        "fpv": sim_state.fpv_broker.status(),
+    }
+
+
+@app.post("/api/hil/config")
+async def set_hil_config(body: HilConfigBody) -> dict[str, Any]:
+    if body.fpv_delay_ms is not None:
+        sim_state.fpv_broker.set_delay_ms(body.fpv_delay_ms)
+    return await get_hil_status()
+
+
+@app.get("/api/fpv/latest.jpg")
+async def get_latest_fpv() -> Response:
+    jpg = sim_state.fpv_broker.get_latest_delayed()
+    if jpg is None:
+        raise HTTPException(status_code=404, detail="No FPV frame buffered yet")
+    return Response(content=jpg, media_type="image/jpeg")
+
+
 @app.post("/api/sim/reset")
 async def reset_sim(body: ResetBody | None = None) -> dict[str, Any]:
     sim_state.engine.running = False
@@ -126,6 +182,37 @@ async def reset_sim(body: ResetBody | None = None) -> dict[str, Any]:
     frame = sim_state.engine.reset(spawn_id)
     await sim_state.broadcast()
     return frame.model_dump()
+
+
+@app.websocket("/ws/fpv_in")
+async def ws_fpv_in(websocket: WebSocket) -> None:
+    """Browser uploads composited 720x540 FPV+fog JPEG bytes when external_hil mode is active."""
+    await websocket.accept()
+    try:
+        while True:
+            data = await websocket.receive_bytes()
+            if data:
+                sim_state.fpv_broker.push_frame(data)
+    except WebSocketDisconnect:
+        pass
+
+
+@app.websocket("/ws/fpv_out")
+async def ws_fpv_out(websocket: WebSocket) -> None:
+    """External Linux+DL algorithm node subscribes to delayed FPV JPEG stream."""
+    await websocket.accept()
+    q = sim_state.fpv_broker.subscribe()
+    try:
+        latest = sim_state.fpv_broker.get_latest_delayed()
+        if latest is not None:
+            await websocket.send_bytes(latest)
+        while True:
+            jpg = await q.get()
+            await websocket.send_bytes(jpg)
+    except WebSocketDisconnect:
+        pass
+    finally:
+        sim_state.fpv_broker.unsubscribe(q)
 
 
 @app.websocket("/ws/sim")

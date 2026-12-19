@@ -6,7 +6,14 @@ import math
 from pathlib import Path
 from typing import Any, Literal
 
-from backend.agents import DemoAutopilotAgent, ManualKeyboardAgent, create_agent
+from backend.agents import DemoAutopilotAgent, ExternalHilAgent, ManualKeyboardAgent, create_agent
+from backend.bridge.hil_bridge import (
+    SENSOR_FLAG_FOG_ACTIVE,
+    SENSOR_FLAG_OBSTACLE_HIT,
+    SENSOR_FLAG_ON_BUMPY,
+    SENSOR_FLAG_ON_MOUND,
+    SENSOR_FLAG_PED_HIT,
+)
 from backend.core.vehicle import AckermannVehicle, VehicleParams
 from backend.schema.coords import arena2d_to_yup3d
 from backend.schema.models import ManualInput, VehicleStateFrame
@@ -38,6 +45,8 @@ class SimulationEngine:
 
         self.demo_agent = DemoAutopilotAgent()
         self.manual_agent = ManualKeyboardAgent()
+        self.hil_agent = ExternalHilAgent()
+        self.last_yaw_rate_rad_s = 0.0
         self.demo_route = self.demo_agent.build_route(self.track, self.target_bay)
 
         self.spawn_map: dict[str, dict[str, Any]] = {
@@ -82,6 +91,8 @@ class SimulationEngine:
         self.demo_progress_pct = 0.0
         self.demo_agent.reset()
         self.manual_agent.reset()
+        self.hil_agent.reset()
+        self.last_yaw_rate_rad_s = 0.0
 
         peds = self.track.get("pedestrians", [])
         if peds:
@@ -133,6 +144,36 @@ class SimulationEngine:
 
     def set_manual_input(self, manual: ManualInput) -> None:
         self.manual_agent.set_input(manual)
+
+    def set_hil_command(self, target_v_mps: float, target_steer_rad: float, ctrl_flags: int = 0) -> None:
+        self.hil_agent.set_command(target_v_mps, target_steer_rad, ctrl_flags)
+
+    def build_hil_sensor_dict(self) -> dict[str, Any]:
+        """Build physical sensor packet for RTOS+C ctrl node (strictly zero ground-truth pose)."""
+        f = self.last_frame
+        flags = 0
+        if f.fog_enabled and f.fog_alpha > 0.05:
+            flags |= SENSOR_FLAG_FOG_ACTIVE
+        if f.on_bumpy_road:
+            flags |= SENSOR_FLAG_ON_BUMPY
+        if f.on_low_mound:
+            flags |= SENSOR_FLAG_ON_MOUND
+        if f.obstacle_hit:
+            flags |= SENSOR_FLAG_OBSTACLE_HIT
+        if f.pedestrian_hit:
+            flags |= SENSOR_FLAG_PED_HIT
+        accel_z_g = 1.0 + f.bump_heave_m * 18.0
+        return {
+            "flags": flags,
+            "sim_time_ms": int(round(f.time_s * 1000.0)),
+            "wheel_speed_mps": f.v_mps,
+            "steer_angle_rad": math.radians(f.steer_deg),
+            "imu_yaw_rate_rad_s": f.yaw_rate_rad_s,
+            "imu_pitch_deg": f.bump_pitch_deg,
+            "imu_roll_deg": f.bump_roll_deg,
+            "imu_accel_z_g": round(accel_z_g, 4),
+            "tof_ranges_m": f.tof_ranges_m,
+        }
 
     def _compute_fog_alpha(self, x: float, y: float) -> float:
         if not self.fog_enabled:
@@ -375,6 +416,7 @@ class SimulationEngine:
             on_low_mound=on_mound,
             tof_min_range_m=tof_min_range_m,
             tof_ranges_m=tof_ranges_m,
+            yaw_rate_rad_s=round(self.last_yaw_rate_rad_s, 4),
         )
 
     def step(self) -> VehicleStateFrame:
@@ -393,13 +435,16 @@ class SimulationEngine:
             ):
                 cmd = cmd.model_copy(update={"target_v_mps": 0.0})
                 self.demo_stage = "⓪ 斑马线礼让行人 (V01 01:26)"
+        elif self.agent_id == "external_hil":
+            cmd = self.hil_agent.step(self.dt_s)
+            self.demo_stage = "外部双端联调 (RTOS+Linux)"
         else:
             cmd = self.manual_agent.step(self.dt_s)
             self.demo_stage = "手动试驾"
 
         _, _, on_bumpy, _, _, _ = self._check_obstacles_and_bumps()
         target_v = cmd.target_v_mps * (0.88 if on_bumpy else 1.0)
-        self.vehicle.step(target_v, cmd.target_steer_rad, self.dt_s)
+        self.last_yaw_rate_rad_s = self.vehicle.step(target_v, cmd.target_steer_rad, self.dt_s)
         self.step_count += 1
         self.time_s = round(self.step_count * self.dt_s, 4)
         self._update_pedestrian()

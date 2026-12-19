@@ -4,5 +4,6 @@ __pycache__/
 .pytest_cache/
 node_modules/
 frontend/dist/
+embedded/ctrl_rtos/build/
 *.log
 .DS_Store

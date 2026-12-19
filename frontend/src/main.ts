@@ -17,6 +17,9 @@ const dwellValue = document.getElementById("dwellValue")!;
 const dwellBar = document.getElementById("dwellBar")!;
 
 let ws: WebSocket | null = null;
+let fpvWs: WebSocket | null = null;
+let fpvPushTimer: number | null = null;
+let fpvOffscreen: HTMLCanvasElement | null = null;
 let latestFrame: VehicleStateFrame | null = null;
 let world: WorldScene | null = null;
 let renderer: DualViewportRenderer | null = null;
@@ -39,6 +42,62 @@ function syncKeys(): void {
   if (pressed.has("KeyA") || pressed.has("ArrowLeft")) steer += 1;
   if (pressed.has("KeyD") || pressed.has("ArrowRight")) steer -= 1;
   sendCmd({ cmd: "manual_input", throttle, steer });
+}
+
+function stopFpvUpload(): void {
+  if (fpvPushTimer !== null) {
+    window.clearInterval(fpvPushTimer);
+    fpvPushTimer = null;
+  }
+  if (fpvWs) {
+    fpvWs.close();
+    fpvWs = null;
+  }
+}
+
+function startFpvUpload(): void {
+  if (fpvWs && (fpvWs.readyState === WebSocket.OPEN || fpvWs.readyState === WebSocket.CONNECTING)) {
+    return;
+  }
+  const fpvCanvas = document.getElementById("fpvCanvas") as HTMLCanvasElement | null;
+  const fogOverlay = document.getElementById("fogOverlay");
+  if (!fpvCanvas) return;
+  if (!fpvOffscreen) {
+    fpvOffscreen = document.createElement("canvas");
+    fpvOffscreen.width = fpvCanvas.width || 720;
+    fpvOffscreen.height = fpvCanvas.height || 540;
+  }
+  const proto = window.location.protocol === "https:" ? "wss" : "ws";
+  fpvWs = new WebSocket(`${proto}://${window.location.host}/ws/fpv_in`);
+  fpvWs.binaryType = "arraybuffer";
+  let encoding = false;
+  fpvPushTimer = window.setInterval(() => {
+    if (!fpvWs || fpvWs.readyState !== WebSocket.OPEN || encoding || !fpvOffscreen) return;
+    const ctx = fpvOffscreen.getContext("2d");
+    if (!ctx) return;
+    ctx.drawImage(fpvCanvas, 0, 0, fpvOffscreen.width, fpvOffscreen.height);
+    if (fogOverlay) {
+      const op = parseFloat(window.getComputedStyle(fogOverlay).opacity || "0");
+      if (op > 0.005) {
+        ctx.fillStyle = `rgba(241, 246, 250, ${op})`;
+        ctx.fillRect(0, 0, fpvOffscreen.width, fpvOffscreen.height);
+      }
+    }
+    encoding = true;
+    fpvOffscreen.toBlob(
+      (blob) => {
+        encoding = false;
+        if (!blob || !fpvWs || fpvWs.readyState !== WebSocket.OPEN) return;
+        void blob.arrayBuffer().then((buf) => {
+          if (fpvWs && fpvWs.readyState === WebSocket.OPEN) {
+            fpvWs.send(buf);
+          }
+        });
+      },
+      "image/jpeg",
+      0.72
+    );
+  }, 66); // ~15 Hz FPV JPEG push
 }
 
 function updateHud(frame: VehicleStateFrame): void {
@@ -93,6 +152,11 @@ function updateHud(frame: VehicleStateFrame): void {
   playBtn.textContent = frame.running ? "暂停" : frame.dwell_status === "completed" ? "重播" : "开始";
   manualHint.style.display = frame.agent_id === "manual_keyboard" ? "inline-block" : "none";
   baySelect.disabled = frame.agent_id !== "demo_autopilot";
+  if (frame.agent_id === "external_hil") {
+    startFpvUpload();
+  } else {
+    stopFpvUpload();
+  }
 }
 
 function connectWs(): void {
@@ -137,7 +201,12 @@ async function bootstrap(): Promise<void> {
   for (const ag of agentsPayload.agents) {
     const opt = document.createElement("option");
     opt.value = ag.agent_id;
-    opt.textContent = ag.agent_id === "demo_autopilot" ? "自动驾驶" : "手动键盘";
+    opt.textContent =
+      ag.agent_id === "demo_autopilot"
+        ? "自动驾驶"
+        : ag.agent_id === "external_hil"
+          ? "外部联调"
+          : "手动键盘";
     opt.title = ag.description;
     agentSelect.appendChild(opt);
   }

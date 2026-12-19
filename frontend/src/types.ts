@@ -239,6 +239,7 @@ export interface VehicleStateFrame {
   on_low_mound: boolean;
   tof_min_range_m: number;
   tof_ranges_m: number[];
+  yaw_rate_rad_s?: number;
 }
 
 export interface CameraConfig {
