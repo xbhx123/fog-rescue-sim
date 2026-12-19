@@ -108,6 +108,13 @@ export interface TrackPayload {
         length_m: number;
         width_m: number;
       };
+      start_zone?: {
+        x_m: number;
+        y_m: number;
+        length_m: number;
+        width_m: number;
+        yaw_rad: number;
+      };
       crosswalk?: {
         x_m: number;
         y_m: number;
@@ -115,6 +122,14 @@ export interface TrackPayload {
         length_m: number;
         width_m: number;
       };
+      traffic_signs?: Array<{
+        id: string;
+        kind: string;
+        x_m: number;
+        y_m: number;
+        facing: "south" | "west" | "east" | "north";
+        label: string;
+      }>;
       sign_markers?: Array<{
         id: string;
         kind: string;
@@ -141,12 +156,24 @@ export interface TrackPayload {
       width_m: number;
       yaw_rad?: number;
     }>;
-    disc_beacons?: Array<{
+    low_mounds?: Array<{
       id: string;
+      label?: string;
       x_m: number;
       y_m: number;
       radius_m: number;
       height_m: number;
+    }>;
+    pedestrians?: Array<{
+      id: string;
+      label?: string;
+      start_x_m: number;
+      end_x_m: number;
+      y_m: number;
+      speed_mps: number;
+      radius_m: number;
+      trigger_x_max_m: number;
+      trigger_y_range_m: [number, number];
     }>;
     zone_hints: ZoneHint[];
     spawn_points: SpawnPoint[];
@@ -161,7 +188,8 @@ export interface TrackPayload {
     side_bay_count?: number;
     fog_obstacle_count?: number;
     bumpy_zone_count?: number;
-    disc_beacon_count?: number;
+    low_mound_count?: number;
+    pedestrian_count?: number;
   };
   demo_route?: DemoRoutePt[];
 }
@@ -203,6 +231,14 @@ export interface VehicleStateFrame {
   bump_pitch_deg: number;
   bump_roll_deg: number;
   bump_heave_m: number;
+  pedestrian_x_m: number;
+  pedestrian_y_m: number;
+  pedestrian_state: "waiting" | "crossing" | "crossed";
+  pedestrian_hit: boolean;
+  pedestrian_yielded: boolean;
+  on_low_mound: boolean;
+  tof_min_range_m: number;
+  tof_ranges_m: number[];
 }
 
 export interface CameraConfig {

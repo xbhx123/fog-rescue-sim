@@ -83,6 +83,27 @@ class SimulationEngine:
         self.demo_agent.reset()
         self.manual_agent.reset()
 
+        peds = self.track.get("pedestrians", [])
+        if peds:
+            p0 = peds[0]
+            self.ped_x = float(p0["start_x_m"])
+            self.ped_y = float(p0["y_m"])
+            self.ped_end_x = float(p0["end_x_m"])
+            self.ped_speed = float(p0["speed_mps"])
+            self.ped_radius = float(p0["radius_m"])
+            self.ped_trigger_x_max = float(p0["trigger_x_max_m"])
+            self.ped_trigger_y_range = tuple(float(v) for v in p0["trigger_y_range_m"])
+        else:
+            self.ped_x = 0.39
+            self.ped_y = 1.28
+            self.ped_end_x = 0.035
+            self.ped_speed = 0.22
+            self.ped_radius = 0.032
+            self.ped_trigger_x_max = 0.38
+            self.ped_trigger_y_range = (0.74, 1.16)
+        self.ped_state: Literal["waiting", "crossing", "crossed"] = "waiting"
+        self.ped_yielded = False
+
         if spawn_id and spawn_id in self.spawn_map:
             self.active_spawn_id = spawn_id
             sp = self.spawn_map[spawn_id]
@@ -207,6 +228,93 @@ class SimulationEngine:
 
         return obstacle_hit, round(min_clearance, 4), on_bumpy, bump_pitch_deg, bump_roll_deg, bump_heave_m
 
+    def _compute_mound_perturbation(self) -> tuple[bool, float, float]:
+        """Smooth dome heave and pitch when traversing rule low_mounds (not collidable)."""
+        on_mound = False
+        heave = 0.0
+        pitch_deg = 0.0
+        fx, fy = math.cos(self.vehicle.yaw), math.sin(self.vehicle.yaw)
+        for md in self.track.get("low_mounds", []):
+            mx, my = float(md["x_m"]), float(md["y_m"])
+            r, h = float(md["radius_m"]), float(md["height_m"])
+            dx, dy = self.vehicle.x - mx, self.vehicle.y - my
+            d = math.hypot(dx, dy)
+            if d < r:
+                on_mound = True
+                t = d / r
+                heave = max(heave, h * math.cos(t * 0.5 * math.pi))
+                # Positive pitch when climbing toward mound center, negative when descending
+                dot = -(dx * fx + dy * fy) / max(1e-6, r)
+                pitch_deg += 4.2 * dot * math.sin(t * math.pi)
+        return on_mound, round(heave, 5), round(pitch_deg, 3)
+
+    def _compute_tof_scan(
+        self,
+        num_beams: int = 15,
+        fov_deg: float = 56.0,
+        max_range_m: float = 1.20,
+    ) -> tuple[float, list[float]]:
+        """Exact ray-circle ToF range scan from front bumper (unaffected by fog)."""
+        c, s = math.cos(self.vehicle.yaw), math.sin(self.vehicle.yaw)
+        ox = self.vehicle.x + (self.vehicle.params.wheelbase_m + self.vehicle.params.front_overhang_m) * c
+        oy = self.vehicle.y + (self.vehicle.params.wheelbase_m + self.vehicle.params.front_overhang_m) * s
+
+        targets: list[tuple[float, float, float]] = [
+            (float(obs["x_m"]), float(obs["y_m"]), float(obs["radius_m"]))
+            for obs in self.track.get("fog_obstacles", [])
+        ]
+        if self.track.get("pedestrians"):
+            targets.append((self.ped_x, self.ped_y, self.ped_radius))
+
+        half_fov = math.radians(fov_deg * 0.5)
+        ranges: list[float] = []
+        min_r = max_range_m
+        for i in range(num_beams):
+            frac = i / max(1, num_beams - 1)
+            ang = self.vehicle.yaw - half_fov + frac * (2.0 * half_fov)
+            dx, dy = math.cos(ang), math.sin(ang)
+            best_t = max_range_m
+            for cx, cy, r in targets:
+                fx, fy = cx - ox, cy - oy
+                proj = fx * dx + fy * dy
+                if proj < 0.0:
+                    continue
+                perp2 = fx * fx + fy * fy - proj * proj
+                if perp2 <= r * r:
+                    t = proj - math.sqrt(max(0.0, r * r - perp2))
+                    if 0.0 <= t < best_t:
+                        best_t = t
+            best_t = round(best_t, 3)
+            ranges.append(best_t)
+            if best_t < min_r:
+                min_r = best_t
+        return round(min_r, 3), ranges
+
+    def _update_pedestrian(self) -> None:
+        if not self.track.get("pedestrians"):
+            return
+        if self.ped_state == "waiting":
+            if (
+                self.vehicle.x <= self.ped_trigger_x_max
+                and self.ped_trigger_y_range[0] <= self.vehicle.y <= self.ped_trigger_y_range[1]
+                and math.sin(self.vehicle.yaw) > 0.2
+            ):
+                self.ped_state = "crossing"
+        if self.ped_state == "crossing":
+            step_d = self.ped_speed * self.dt_s
+            if self.ped_x > self.ped_end_x:
+                self.ped_x = max(self.ped_end_x, self.ped_x - step_d)
+            else:
+                self.ped_x = min(self.ped_end_x, self.ped_x + step_d)
+            if abs(self.ped_x - self.ped_end_x) < 1e-4:
+                self.ped_state = "crossed"
+            if (
+                abs(self.vehicle.v) < 0.05
+                and self.vehicle.x < 0.38
+                and 0.82 <= self.vehicle.y <= 1.12
+            ):
+                self.ped_yielded = True
+
     def _build_frame(self) -> VehicleStateFrame:
         x3d, y3d, z3d = arena2d_to_yup3d(self.vehicle.x, self.vehicle.y, 0.0, self.arena_h)
         road_id, zone = self._classify_location(self.vehicle.x, self.vehicle.y)
@@ -219,6 +327,11 @@ class SimulationEngine:
             bump_roll_deg,
             bump_heave_m,
         ) = self._check_obstacles_and_bumps()
+        on_mound, mound_heave_m, mound_pitch_deg = self._compute_mound_perturbation()
+        tof_min_range_m, tof_ranges_m = self._compute_tof_scan()
+        ped_hit = False
+        if self.track.get("pedestrians"):
+            ped_hit = self.vehicle.clearance_to_circle(self.ped_x, self.ped_y, self.ped_radius) < 0.0
         remaining = max(0.0, round(self.DWELL_TARGET_S - self.dwell_elapsed_s, 2))
         if self.dwell_status == "completed":
             remaining = 0.0
@@ -251,9 +364,17 @@ class SimulationEngine:
             obstacle_hit=obstacle_hit,
             min_obstacle_clearance_m=min_clearance,
             on_bumpy_road=on_bumpy,
-            bump_pitch_deg=bump_pitch_deg,
+            bump_pitch_deg=round(bump_pitch_deg + mound_pitch_deg, 3),
             bump_roll_deg=bump_roll_deg,
-            bump_heave_m=bump_heave_m,
+            bump_heave_m=round(bump_heave_m + mound_heave_m, 5),
+            pedestrian_x_m=round(self.ped_x, 4),
+            pedestrian_y_m=round(self.ped_y, 4),
+            pedestrian_state=self.ped_state,
+            pedestrian_hit=ped_hit,
+            pedestrian_yielded=self.ped_yielded,
+            on_low_mound=on_mound,
+            tof_min_range_m=tof_min_range_m,
+            tof_ranges_m=tof_ranges_m,
         )
 
     def step(self) -> VehicleStateFrame:
@@ -264,6 +385,14 @@ class SimulationEngine:
             )
             self.demo_stage = stage
             self.demo_progress_pct = pct
+            if (
+                self.ped_state == "crossing"
+                and self.ped_x > 0.06
+                and self.vehicle.x < 0.36
+                and 0.88 <= self.vehicle.y <= 1.12
+            ):
+                cmd = cmd.model_copy(update={"target_v_mps": 0.0})
+                self.demo_stage = "⓪ 斑马线礼让行人 (V01 01:26)"
         else:
             cmd = self.manual_agent.step(self.dt_s)
             self.demo_stage = "手动试驾"
@@ -273,6 +402,7 @@ class SimulationEngine:
         self.vehicle.step(target_v, cmd.target_steer_rad, self.dt_s)
         self.step_count += 1
         self.time_s = round(self.step_count * self.dt_s, 4)
+        self._update_pedestrian()
 
         road_id, _ = self._classify_location(self.vehicle.x, self.vehicle.y)
         self._update_dwell(road_id, parked_flag)

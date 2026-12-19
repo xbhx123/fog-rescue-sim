@@ -46,15 +46,25 @@ function updateHud(frame: VehicleStateFrame): void {
   document.getElementById("kProg")!.textContent = `${frame.demo_progress_pct.toFixed(0)}%`;
   document.getElementById("kPos")!.textContent = `(${frame.x_m.toFixed(2)}, ${frame.y_m.toFixed(2)}) m`;
   document.getElementById("kSpeed")!.textContent = `${frame.v_mps.toFixed(2)} m/s`;
-  document.getElementById("kFog")!.textContent = `雾 ${frame.fog_alpha.toFixed(2)}`;
+  const tofStr = frame.tof_min_range_m < 1.15 ? `${frame.tof_min_range_m.toFixed(2)}m` : "--";
+  document.getElementById("kFog")!.textContent = `雾 ${frame.fog_alpha.toFixed(2)} · ToF ${tofStr}`;
 
   const kb = document.getElementById("kBounds")!;
-  if (frame.obstacle_hit) {
+  if (frame.pedestrian_hit) {
+    kb.textContent = "撞人!";
+    kb.style.color = "#f87171";
+  } else if (frame.obstacle_hit) {
     kb.textContent = "撞障!";
     kb.style.color = "#f87171";
   } else if (!frame.in_bounds) {
     kb.textContent = "越界!";
     kb.style.color = "#f87171";
+  } else if (frame.demo_stage.includes("礼让行人")) {
+    kb.textContent = "礼让行人";
+    kb.style.color = "#38bdf8";
+  } else if (frame.on_low_mound) {
+    kb.textContent = "过矮丘";
+    kb.style.color = "#fbbf24";
   } else if (frame.on_bumpy_road) {
     kb.textContent = "颠簸";
     kb.style.color = "#fbbf24";

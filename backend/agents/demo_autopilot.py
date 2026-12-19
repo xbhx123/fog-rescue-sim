@@ -67,19 +67,23 @@ class DemoAutopilotAgent(BaseAgent):
                 t = k / steps
                 add_pt(x0 + t * (x1 - x0), y0 + t * (y1 - y0), stage, v_ref, lookahead)
 
-        # Stage 1-3: Follow outer_loop from northwest approach (x=0.20, y>=1.80) clockwise
-        # around top fog straight -> right straight -> bottom QR/red straight -> southwest corner
+        # Stage 0-3: Follow outer_loop from left-straight start_zone (x=0.20, y≈0.84) clockwise
+        # past crosswalk pedestrian yield -> top fog slalom -> right mounds -> bottom QR/red straight
         start_idx = next(
-            i for i, p in enumerate(outer_pts) if p["x"] < 0.25 and p["y"] >= 1.80
+            i for i, p in enumerate(outer_pts) if p["x"] < 0.25 and 0.83 <= p["y"] <= 0.90
         )
         n_outer = len(outer_pts) - 1
         fog_obstacles = sampled_track.get("fog_obstacles", [])
 
-        # Travel ~90% around outer_loop until reaching x=0.20, y≈0.54 heading north toward T-junction
+        # Travel ~92% around outer_loop until reaching x=0.20, y≈0.54 heading north toward T-junction
         for step in range(n_outer):
             p = outer_pts[(start_idx + step) % n_outer]
             x, y = p["x"], p["y"]
-            if y > 1.95 and x <= 2.30:
+            if step < 60 and x < 0.35 and 0.80 <= y <= 1.85:
+                stage = "⓪ 出发区 → 斑马线礼让 (V01 01:26)"
+                v_ref = 0.34 if y < 1.32 else 0.44
+                la = 0.24
+            elif y > 1.95 and x <= 2.30:
                 stage = "① 顶直道穿雾绕障 (F14 #012-#072)"
                 v_ref = 0.44 if 0.90 <= x <= 2.20 else 0.48
                 if 0.90 <= x <= 2.18 and fog_obstacles:
@@ -112,7 +116,7 @@ class DemoAutopilotAgent(BaseAgent):
                 la = 0.27
             add_pt(x, y, stage, v_ref, la)
             # Stop on left vertical straight before T-junction at (0.20, 0.65)
-            if step > 100 and x < 0.25 and 0.48 <= y <= 0.58:
+            if step > 180 and x < 0.25 and 0.48 <= y <= 0.58:
                 break
 
         # Stage 4-6: Enter inner_loop_u smoothly from T-junction -> bottom inner -> AB vertical -> parking corridor

@@ -54,3 +54,11 @@ class VehicleStateFrame(BaseModel):
     bump_pitch_deg: float = 0.0
     bump_roll_deg: float = 0.0
     bump_heave_m: float = 0.0
+    pedestrian_x_m: float = 0.39
+    pedestrian_y_m: float = 1.28
+    pedestrian_state: Literal["waiting", "crossing", "crossed"] = "waiting"
+    pedestrian_hit: bool = False
+    pedestrian_yielded: bool = False
+    on_low_mound: bool = False
+    tof_min_range_m: float = 1.20
+    tof_ranges_m: list[float] = Field(default_factory=list)

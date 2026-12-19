@@ -111,6 +111,62 @@ function makeSignTexture(text: string, mode: "bay" | "qr" | "red" | "ab"): THREE
   return tex;
 }
 
+function makeTrafficSignTexture(kind: string): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, 128, 128);
+
+  // Yellow warning triangle with bold black border
+  ctx.beginPath();
+  ctx.moveTo(64, 14);
+  ctx.lineTo(116, 108);
+  ctx.lineTo(12, 108);
+  ctx.closePath();
+  ctx.fillStyle = "#facc15";
+  ctx.fill();
+  ctx.lineWidth = 7;
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = "#0f172a";
+  ctx.stroke();
+
+  ctx.fillStyle = "#0f172a";
+  ctx.strokeStyle = "#0f172a";
+  if (kind === "warning_pedestrian") {
+    // Stylized pedestrian icon
+    ctx.beginPath();
+    ctx.arc(64, 48, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.lineWidth = 6;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(64, 57);
+    ctx.lineTo(62, 78);
+    ctx.moveTo(62, 78);
+    ctx.lineTo(50, 96);
+    ctx.moveTo(62, 78);
+    ctx.lineTo(76, 96);
+    ctx.moveTo(50, 68);
+    ctx.lineTo(78, 66);
+    ctx.stroke();
+  } else {
+    // Double bump silhouette
+    ctx.beginPath();
+    ctx.moveTo(30, 94);
+    ctx.lineTo(98, 94);
+    ctx.lineTo(98, 88);
+    ctx.quadraticCurveTo(80, 62, 64, 88);
+    ctx.quadraticCurveTo(48, 62, 30, 88);
+    ctx.closePath();
+    ctx.fill();
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 export class WorldScene {
   public readonly scene = new THREE.Scene();
   private readonly arenaH: number;
@@ -121,6 +177,12 @@ export class WorldScene {
   private readonly centerlinesGroup = new THREE.Group();
   private readonly gridGroup = new THREE.Group();
   private readonly fogCloudGroup = new THREE.Group();
+  private readonly pedestrianGroup = new THREE.Group();
+  private readonly pedLegL = new THREE.Group();
+  private readonly pedLegR = new THREE.Group();
+  private readonly tofGroup = new THREE.Group();
+  private readonly tofLines: THREE.Line[] = [];
+  private readonly tofAngles: number[] = [];
   private readonly trailPoints: THREE.Vector3[] = [];
   private readonly trailLine: THREE.Line;
   private readonly demoRouteLine: THREE.Line;
@@ -543,6 +605,39 @@ export class WorldScene {
       this.scene.add(grp);
     }
 
+    if (markings.start_zone) {
+      const sz = markings.start_zone;
+      const hw = sz.length_m * 0.5;
+      const hd = sz.width_m * 0.5;
+      const pts = [
+        new THREE.Vector3(-hw, 0.0041, -hd),
+        new THREE.Vector3(hw, 0.0041, -hd),
+        new THREE.Vector3(hw, 0.0041, hd),
+        new THREE.Vector3(-hw, 0.0041, hd),
+        new THREE.Vector3(-hw, 0.0041, -hd),
+      ];
+      const lineGeo = new THREE.BufferGeometry().setFromPoints(pts);
+      const borderMat = new THREE.LineDashedMaterial({
+        color: 0xeab308,
+        dashSize: 0.04,
+        gapSize: 0.025,
+      });
+      const borderLine = new THREE.Line(lineGeo, borderMat);
+      borderLine.computeLineDistances();
+      const fill = new THREE.Mesh(
+        new THREE.PlaneGeometry(sz.length_m, sz.width_m),
+        new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.16, side: THREE.DoubleSide })
+      );
+      fill.rotation.x = -Math.PI / 2;
+      fill.position.y = 0.0036;
+      const grp = new THREE.Group();
+      grp.add(fill, borderLine);
+      grp.position.copy(arena2dToYup(sz.x_m, sz.y_m, 0.0, this.arenaH));
+      grp.rotation.y = sz.yaw_rad;
+      setLayerRecursive(grp, LAYER_WORLD);
+      this.scene.add(grp);
+    }
+
     if (markings.crosswalk) {
       const cw = markings.crosswalk;
       const grp = new THREE.Group();
@@ -559,6 +654,65 @@ export class WorldScene {
       }
       grp.position.copy(arena2dToYup(cw.x_m, cw.y_m, 0.0, this.arenaH));
       grp.rotation.y = cw.yaw_rad;
+      setLayerRecursive(grp, LAYER_WORLD);
+      this.scene.add(grp);
+    }
+
+    for (const ts of markings.traffic_signs ?? []) {
+      const grp = new THREE.Group();
+      const post = new THREE.Mesh(
+        new THREE.BoxGeometry(0.014, 0.070, 0.014),
+        new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.7 })
+      );
+      post.position.y = 0.035;
+      post.castShadow = true;
+      const whiteBack = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7 });
+      const frontMat = new THREE.MeshStandardMaterial({
+        map: makeTrafficSignTexture(ts.kind),
+        roughness: 0.5,
+      });
+      let board: THREE.Mesh;
+      if (ts.facing === "south") {
+        board = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.095, 0.010), [
+          whiteBack,
+          whiteBack,
+          whiteBack,
+          whiteBack,
+          frontMat,
+          whiteBack,
+        ]);
+      } else if (ts.facing === "north") {
+        board = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.095, 0.010), [
+          whiteBack,
+          whiteBack,
+          whiteBack,
+          whiteBack,
+          whiteBack,
+          frontMat,
+        ]);
+      } else if (ts.facing === "west") {
+        board = new THREE.Mesh(new THREE.BoxGeometry(0.010, 0.095, 0.10), [
+          whiteBack,
+          frontMat,
+          whiteBack,
+          whiteBack,
+          whiteBack,
+          whiteBack,
+        ]);
+      } else {
+        board = new THREE.Mesh(new THREE.BoxGeometry(0.010, 0.095, 0.10), [
+          frontMat,
+          whiteBack,
+          whiteBack,
+          whiteBack,
+          whiteBack,
+          whiteBack,
+        ]);
+      }
+      board.position.y = 0.070 + 0.095 / 2;
+      board.castShadow = true;
+      grp.add(post, board);
+      grp.position.copy(arena2dToYup(ts.x_m, ts.y_m, 0.0, this.arenaH));
       setLayerRecursive(grp, LAYER_WORLD);
       this.scene.add(grp);
     }
@@ -651,28 +805,70 @@ export class WorldScene {
       this.scene.add(matMesh);
     }
 
-    // 3. White beveled circular disc beacons
-    const discMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.45 });
-    const discRingMat = new THREE.MeshStandardMaterial({ color: 0xdbeafe, roughness: 0.55 });
-    for (const dc of payload.track.disc_beacons ?? []) {
+    // 3. Traversable smooth white dome low_mounds (A01 / A04)
+    const moundMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.48 });
+    const moundRingMat = new THREE.MeshStandardMaterial({ color: 0xbfdbfe, roughness: 0.65 });
+    for (const md of payload.track.low_mounds ?? []) {
       const grp = new THREE.Group();
-      const disc = new THREE.Mesh(
-        new THREE.CylinderGeometry(dc.radius_m, dc.radius_m * 1.06, dc.height_m, 24),
-        discMat
+      const dome = new THREE.Mesh(
+        new THREE.SphereGeometry(md.radius_m, 24, 12, 0, Math.PI * 2, 0, Math.PI * 0.5),
+        moundMat
       );
-      disc.position.y = dc.height_m * 0.5;
-      disc.castShadow = true;
-      disc.receiveShadow = true;
-      const inner = new THREE.Mesh(
-        new THREE.RingGeometry(dc.radius_m * 0.55, dc.radius_m * 0.76, 24),
-        discRingMat
+      dome.scale.set(1, md.height_m / md.radius_m, 1);
+      dome.position.y = 0.003;
+      dome.castShadow = true;
+      dome.receiveShadow = true;
+      const baseRing = new THREE.Mesh(
+        new THREE.RingGeometry(md.radius_m * 0.90, md.radius_m * 1.03, 24),
+        moundRingMat
       );
-      inner.rotation.x = -Math.PI / 2;
-      inner.position.y = dc.height_m + 0.0006;
-      grp.add(disc, inner);
-      grp.position.copy(arena2dToYup(dc.x_m, dc.y_m, 0.0, this.arenaH));
+      baseRing.rotation.x = -Math.PI / 2;
+      baseRing.position.y = 0.0036;
+      grp.add(dome, baseRing);
+      grp.position.copy(arena2dToYup(md.x_m, md.y_m, 0.0, this.arenaH));
       setLayerRecursive(grp, LAYER_WORLD);
       this.scene.add(grp);
+    }
+
+    // 4. Stylized animated crossing pedestrian (~0.16m tall, V01 01:26 / A01)
+    const peds = payload.track.pedestrians ?? [];
+    if (peds.length > 0) {
+      const p0 = peds[0];
+      const legMat = new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.7 });
+      const vestMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.55 });
+      const skinMat = new THREE.MeshStandardMaterial({ color: 0xfed7aa, roughness: 0.65 });
+
+      const legGeo = new THREE.BoxGeometry(0.016, 0.056, 0.016);
+      const lMesh = new THREE.Mesh(legGeo, legMat);
+      lMesh.position.y = -0.028;
+      lMesh.castShadow = true;
+      this.pedLegL.position.set(0, 0.056, -0.012);
+      this.pedLegL.add(lMesh);
+
+      const rMesh = new THREE.Mesh(legGeo, legMat);
+      rMesh.position.y = -0.028;
+      rMesh.castShadow = true;
+      this.pedLegR.position.set(0, 0.056, 0.012);
+      this.pedLegR.add(rMesh);
+
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.062, 0.044), vestMat);
+      torso.position.y = 0.088;
+      torso.castShadow = true;
+
+      const stripe = new THREE.Mesh(
+        new THREE.BoxGeometry(0.028, 0.010, 0.046),
+        new THREE.MeshStandardMaterial({ color: 0xe2e8f0, emissive: 0xffffff, emissiveIntensity: 0.25 })
+      );
+      stripe.position.y = 0.080;
+
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.020, 14, 12), skinMat);
+      head.position.y = 0.140;
+      head.castShadow = true;
+
+      this.pedestrianGroup.add(this.pedLegL, this.pedLegR, torso, stripe, head);
+      this.pedestrianGroup.position.copy(arena2dToYup(p0.start_x_m, p0.y_m, 0.0, this.arenaH));
+      setLayerRecursive(this.pedestrianGroup, LAYER_WORLD);
+      this.scene.add(this.pedestrianGroup);
     }
   }
 
@@ -792,10 +988,53 @@ export class WorldScene {
 
     const irBoard = new THREE.Mesh(
       new THREE.BoxGeometry(0.08, 0.006, 0.08),
-      new THREE.MeshStandardMaterial({ color: 0x0f172a, emissive: 0xef4444, emissiveIntensity: 0.35 })
+      new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.6 })
     );
-    irBoard.position.set(0.07, 0.145, 0);
+    irBoard.position.set(0.07, 0.144, 0);
     this.carGroup.add(irBoard);
+
+    // F15-style asymmetric 4-LED roof IR marker domes (total height <= 0.15 m)
+    const ledGeo = new THREE.SphereGeometry(0.006, 10, 8);
+    const ledMat = new THREE.MeshBasicMaterial({ color: 0xff2244 });
+    const ledCoords: Array<[number, number]> = [
+      [0.042, -0.028],
+      [0.098, -0.028],
+      [0.042, 0.028],
+      [0.088, 0.022],
+    ];
+    for (const [lx, lz] of ledCoords) {
+      const led = new THREE.Mesh(ledGeo, ledMat);
+      led.position.set(lx, 0.146, lz);
+      this.carGroup.add(led);
+    }
+
+    // Dark front bumper bar
+    const bumper = new THREE.Mesh(
+      new THREE.BoxGeometry(0.012, 0.018, 0.19),
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 })
+    );
+    bumper.position.set(0.228, 0.026, 0);
+    this.carGroup.add(bumper);
+
+    // 15-beam front ToF range fan (LAYER_GLOBAL_ONLY, unaffected by fog)
+    const numBeams = 15;
+    const halfFov = THREE.MathUtils.degToRad(28);
+    for (let i = 0; i < numBeams; i++) {
+      const frac = i / (numBeams - 1);
+      const ang = -halfFov + frac * (2 * halfFov);
+      this.tofAngles.push(ang);
+      const geo = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(0.23, 0.045, 0),
+        new THREE.Vector3(0.23 + 1.2 * Math.cos(ang), 0.045, -1.2 * Math.sin(ang)),
+      ]);
+      const line = new THREE.Line(
+        geo,
+        new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.55 })
+      );
+      this.tofLines.push(line);
+      this.tofGroup.add(line);
+    }
+    this.carGroup.add(this.tofGroup);
 
     const wheelGeo = new THREE.CylinderGeometry(0.028, 0.028, 0.02, 16);
     wheelGeo.rotateX(Math.PI / 2);
@@ -852,6 +1091,39 @@ export class WorldScene {
     const steerRad = THREE.MathUtils.degToRad(frame.steer_deg);
     this.flWheel.rotation.y = steerRad;
     this.frWheel.rotation.y = steerRad;
+
+    // Update animated crossing pedestrian
+    if (this.pedestrianGroup.children.length > 0) {
+      this.pedestrianGroup.position.copy(
+        arena2dToYup(frame.pedestrian_x_m, frame.pedestrian_y_m, 0.0, this.arenaH)
+      );
+      const swing = frame.pedestrian_state === "crossing" ? Math.sin(frame.time_s * 14.0) * 0.42 : 0.0;
+      this.pedLegL.rotation.z = swing;
+      this.pedLegR.rotation.z = -swing;
+    }
+
+    // Update 15-beam ToF ray fan lengths & hit colors
+    if (frame.tof_ranges_m && frame.tof_ranges_m.length === this.tofLines.length) {
+      for (let i = 0; i < this.tofLines.length; i++) {
+        const d = frame.tof_ranges_m[i];
+        const ang = this.tofAngles[i];
+        const line = this.tofLines[i];
+        const posAttr = line.geometry.getAttribute("position") as THREE.BufferAttribute;
+        posAttr.setXYZ(1, 0.23 + d * Math.cos(ang), 0.045, -d * Math.sin(ang));
+        posAttr.needsUpdate = true;
+        const mat = line.material as THREE.LineBasicMaterial;
+        if (d < 0.35) {
+          mat.color.setHex(0xef4444);
+          mat.opacity = 0.92;
+        } else if (d < 1.15) {
+          mat.color.setHex(0xf97316);
+          mat.opacity = 0.85;
+        } else {
+          mat.color.setHex(0x38bdf8);
+          mat.opacity = 0.30;
+        }
+      }
+    }
 
     if (frame.step === 0) {
       this.trailPoints.length = 0;

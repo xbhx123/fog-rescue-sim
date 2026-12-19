@@ -249,7 +249,8 @@ class TrackSampler:
             "markings": raw.get("markings", {}),
             "fog_obstacles": raw.get("fog_obstacles", []),
             "bumpy_zones": raw.get("bumpy_zones", []),
-            "disc_beacons": raw.get("disc_beacons", []),
+            "low_mounds": raw.get("low_mounds", []),
+            "pedestrians": raw.get("pedestrians", []),
             "zone_hints": raw.get("zone_hints", []),
             "spawn_points": raw.get("spawn_points", []),
         }
@@ -338,11 +339,23 @@ def validate_track_topology(
         if bx - ex < 0.0 or bx + ex > w or by - ey < 0.0 or by + ey > h:
             errors.append(f"Bumpy zone {bz.get('id')} exceeds arena inner bounds")
 
-    disc_beacons = sampled.get("disc_beacons", [])
-    for dc in disc_beacons:
-        dx, dy, r = float(dc["x_m"]), float(dc["y_m"]), float(dc["radius_m"])
-        if dx - r < 0.0 or dx + r > w or dy - r < 0.0 or dy + r > h:
-            errors.append(f"Disc beacon {dc.get('id')} exceeds arena inner bounds")
+    low_mounds = sampled.get("low_mounds", [])
+    for md in low_mounds:
+        mx, my, r = float(md["x_m"]), float(md["y_m"]), float(md["radius_m"])
+        if mx - r < 0.0 or mx + r > w or my - r < 0.0 or my + r > h:
+            errors.append(f"Low mound {md.get('id')} exceeds arena inner bounds")
+
+    pedestrians = sampled.get("pedestrians", [])
+    for ped in pedestrians:
+        sx, ex, py, r = (
+            float(ped["start_x_m"]),
+            float(ped["end_x_m"]),
+            float(ped["y_m"]),
+            float(ped["radius_m"]),
+        )
+        for px in (sx, ex):
+            if px - r < 0.0 or px + r > w or py - r < 0.0 or py + r > h:
+                errors.append(f"Pedestrian {ped.get('id')} point ({px:.3f},{py:.3f}) exceeds arena inner bounds")
 
     return {
         "valid": len(errors) == 0,
@@ -359,7 +372,8 @@ def validate_track_topology(
         "side_bay_count": len(side_bays),
         "fog_obstacle_count": len(fog_obstacles),
         "bumpy_zone_count": len(bumpy_zones),
-        "disc_beacon_count": len(disc_beacons),
+        "low_mound_count": len(low_mounds),
+        "pedestrian_count": len(pedestrians),
     }
 
 

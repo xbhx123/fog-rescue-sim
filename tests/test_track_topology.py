@@ -29,7 +29,8 @@ def test_track_v1_geometry_and_constraints() -> None:
     assert val["side_bay_count"] == 2
     assert val["fog_obstacle_count"] == 2
     assert val["bumpy_zone_count"] == 1
-    assert val["disc_beacon_count"] == 3
+    assert val["low_mound_count"] == 3
+    assert val["pedestrian_count"] == 1
     assert [b["label"] for b in sampled["parking_bays"]] == ["1", "4", "2", "3"]
     assert [b["label"] for b in sampled["side_bays"]] == ["A", "B"]
 
@@ -47,20 +48,31 @@ def test_demo_autopilot_full_sequence_and_parking() -> None:
     for bay in ("1", "4", "2", "3"):
         eng = SimulationEngine(TRACK_V1, dt_s=0.02, agent_id="demo_autopilot", target_bay=bay)
         max_fog = 0.0
+        min_tof = 9.99
         saw_counting = False
         saw_bumpy = False
+        saw_mound = False
+        saw_ped_yield = False
         visited_roads: set[str] = set()
-        for _ in range(2500):
+        for _ in range(3000):
             f = eng.step()
             assert f.in_bounds is True, f"Bay {bay} went out of bounds at step {f.step}"
             assert f.obstacle_hit is False, (
                 f"Bay {bay} hit fog obstacle at step {f.step} ({f.x_m}, {f.y_m}) "
                 f"clr={f.min_obstacle_clearance_m}"
             )
+            assert f.pedestrian_hit is False, (
+                f"Bay {bay} hit pedestrian at step {f.step} car=({f.x_m},{f.y_m}) ped=({f.pedestrian_x_m},{f.pedestrian_y_m})"
+            )
             max_fog = max(max_fog, f.fog_alpha)
+            min_tof = min(min_tof, f.tof_min_range_m)
             visited_roads.add(f.active_road_id)
             if f.on_bumpy_road:
                 saw_bumpy = True
+            if f.on_low_mound:
+                saw_mound = True
+            if f.pedestrian_yielded:
+                saw_ped_yield = True
             if f.dwell_status == "counting":
                 saw_counting = True
             if f.dwell_status == "completed":
@@ -68,6 +80,9 @@ def test_demo_autopilot_full_sequence_and_parking() -> None:
 
         last = eng.last_frame
         assert max_fog >= 0.90
+        assert min_tof < 0.80
+        assert saw_ped_yield is True
+        assert saw_mound is True
         assert saw_bumpy is True
         assert {"outer_loop", "inner_loop_u", f"bay_{bay}"} <= visited_roads
         assert saw_counting is True

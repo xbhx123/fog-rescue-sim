@@ -69,7 +69,7 @@
   },
   "markings": {
     "arrows": [
-      {"x_m": 0.20, "y_m": 1.40, "yaw_rad": 1.5708},
+      {"x_m": 0.20, "y_m": 1.50, "yaw_rad": 1.5708},
       {"x_m": 0.80, "y_m": 2.20, "yaw_rad": 0.0},
       {"x_m": 1.55, "y_m": 2.20, "yaw_rad": 0.0},
       {"x_m": 2.32, "y_m": 2.20, "yaw_rad": 0.0},
@@ -92,13 +92,24 @@
       "length_m": 0.08,
       "width_m": 0.30
     },
+    "start_zone": {
+      "x_m": 0.20,
+      "y_m": 0.86,
+      "length_m": 0.28,
+      "width_m": 0.28,
+      "yaw_rad": 1.5708
+    },
     "crosswalk": {
       "x_m": 0.20,
-      "y_m": 1.06,
+      "y_m": 1.28,
       "yaw_rad": 1.5708,
       "length_m": 0.14,
       "width_m": 0.30
     },
+    "traffic_signs": [
+      {"id": "sign_pedestrian", "kind": "warning_pedestrian", "x_m": 0.41, "y_m": 1.16, "facing": "south", "label": "注意行人"},
+      {"id": "sign_bumpy", "kind": "warning_bumpy", "x_m": 0.74, "y_m": 0.45, "facing": "west", "label": "注意颠簸"}
+    ],
     "sign_markers": [
       {"id": "red_sign_ref", "kind": "red_sign_placeholder", "x_m": 1.10, "y_m": 0.42, "yaw_rad": 0.7854, "label": "红牌"},
       {"id": "qr_sign_ref", "kind": "qrcode_placeholder", "x_m": 0.88, "y_m": 0.04, "yaw_rad": 0.7854, "label": "二维码牌"}
@@ -111,10 +122,23 @@
   "bumpy_zones": [
     {"id": "bumpy_1", "label": "颠簸路面", "x_m": 1.12, "y_m": 0.65, "length_m": 0.48, "width_m": 0.28, "yaw_rad": 0.0}
   ],
-  "disc_beacons": [
-    {"id": "disc_1", "x_m": 0.56, "y_m": 1.02, "radius_m": 0.045, "height_m": 0.012},
-    {"id": "disc_2", "x_m": 1.98, "y_m": 1.98, "radius_m": 0.045, "height_m": 0.012},
-    {"id": "disc_3", "x_m": 1.78, "y_m": 0.42, "radius_m": 0.045, "height_m": 0.012}
+  "low_mounds": [
+    {"id": "mound_1", "label": "可驶过矮丘 1", "x_m": 2.98, "y_m": 1.48, "radius_m": 0.085, "height_m": 0.014},
+    {"id": "mound_2", "label": "可驶过矮丘 2", "x_m": 2.22, "y_m": 1.08, "radius_m": 0.085, "height_m": 0.014},
+    {"id": "mound_3", "label": "可驶过矮丘 3", "x_m": 0.58, "y_m": 1.04, "radius_m": 0.085, "height_m": 0.014}
+  ],
+  "pedestrians": [
+    {
+      "id": "ped_1",
+      "label": "横穿行人",
+      "start_x_m": 0.39,
+      "end_x_m": 0.035,
+      "y_m": 1.28,
+      "speed_mps": 0.22,
+      "radius_m": 0.032,
+      "trigger_x_max_m": 0.38,
+      "trigger_y_range_m": [0.74, 1.16]
+    }
   ],
   "zone_hints": [
     {
@@ -138,11 +162,12 @@
     {
       "id": "zone_4_crosswalk",
       "label": "④ 左侧斑马线参考区 (V01 01:26)",
-      "rect_m": [0.04, 0.88, 0.36, 1.24],
+      "rect_m": [0.04, 1.14, 0.36, 1.42],
       "color": "#f59e0b"
     }
   ],
   "spawn_points": [
+    {"id": "start_crosswalk", "label": "出发区（斑马线行人前）", "x_m": 0.20, "y_m": 0.84, "yaw_rad": 1.5708},
     {"id": "fog_gate", "label": "顶直道大雾门前 (F14 #012 / V02 02:30)", "x_m": 0.68, "y_m": 2.20, "yaw_rad": 0.0},
     {"id": "bottom_qr_red", "label": "底直道红牌/二维码前 (F14 #132 / V01 00:50)", "x_m": 1.88, "y_m": 0.20, "yaw_rad": 3.1416},
     {"id": "left_branch_entry", "label": "左直道内支路分岔口 (F14 #186 / V02 02:08)", "x_m": 0.20, "y_m": 0.48, "yaw_rad": 1.5708},
