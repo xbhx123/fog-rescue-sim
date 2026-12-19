@@ -46,6 +46,7 @@ class SimulationEngine:
         self.demo_agent = DemoAutopilotAgent()
         self.manual_agent = ManualKeyboardAgent()
         self.hil_agent = ExternalHilAgent()
+        self.algo_v1_status = "视觉v1 · 就绪"
         self.last_yaw_rate_rad_s = 0.0
         self.demo_route = self.demo_agent.build_route(self.track, self.target_bay)
 
@@ -435,9 +436,11 @@ class SimulationEngine:
             ):
                 cmd = cmd.model_copy(update={"target_v_mps": 0.0})
                 self.demo_stage = "⓪ 斑马线礼让行人 (V01 01:26)"
-        elif self.agent_id == "external_hil":
+        elif self.agent_id in ("external_hil", "algo_v1_vision"):
             cmd = self.hil_agent.step(self.dt_s)
-            self.demo_stage = "外部双端联调 (RTOS+Linux)"
+            self.demo_stage = (
+                self.algo_v1_status if self.agent_id == "algo_v1_vision" else "外部双端联调 (RTOS+Linux)"
+            )
         else:
             cmd = self.manual_agent.step(self.dt_s)
             self.demo_stage = "手动试驾"
@@ -451,7 +454,7 @@ class SimulationEngine:
 
         road_id, _ = self._classify_location(self.vehicle.x, self.vehicle.y)
         self._update_dwell(road_id, parked_flag)
-        if self.dwell_status == "completed" and self.agent_id == "demo_autopilot":
+        if self.dwell_status == "completed" and self.agent_id in ("demo_autopilot", "algo_v1_vision"):
             self.running = False
 
         self.last_frame = self._build_frame()

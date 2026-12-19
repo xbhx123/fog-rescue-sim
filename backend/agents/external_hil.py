@@ -1,4 +1,4 @@
-"""External dual-node SIL/HIL control agent (receives commands from RTOS+C ctrl node)."""
+"""External dual-node SIL/HIL control agents (receive commands from RTOS+C ctrl node)."""
 
 from __future__ import annotations
 
@@ -52,3 +52,10 @@ class ExternalHilAgent(BaseAgent):
         if age is None or age > self.WATCHDOG_TIMEOUT_S:
             return ControlCommand(target_v_mps=0.0, target_steer_rad=self._target_steer)
         return ControlCommand(target_v_mps=self._target_v, target_steer_rad=self._target_steer)
+
+
+@register_agent
+class AlgoV1VisionAgent(ExternalHilAgent):
+    agent_id = "algo_v1_vision"
+    display_name = "视觉算法 v1 (RTOS+Linux)"
+    description = "一键启动真实双端联调（C 控制节点 ctrl_rtos_sim + Python 零真值视觉/IMU/ToF 算法），直接通过浏览器 FPV 画面驱动。"

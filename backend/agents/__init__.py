@@ -2,7 +2,7 @@
 
 from backend.agents.base import AGENT_REGISTRY, BaseAgent, create_agent, register_agent
 from backend.agents.demo_autopilot import DemoAutopilotAgent
-from backend.agents.external_hil import ExternalHilAgent
+from backend.agents.external_hil import AlgoV1VisionAgent, ExternalHilAgent
 from backend.agents.manual import ManualKeyboardAgent
 
 __all__ = [
@@ -10,6 +10,7 @@ __all__ = [
     "BaseAgent",
     "create_agent",
     "register_agent",
+    "AlgoV1VisionAgent",
     "DemoAutopilotAgent",
     "ExternalHilAgent",
     "ManualKeyboardAgent",

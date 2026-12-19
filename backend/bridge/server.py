@@ -13,6 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from backend.agents import AGENT_REGISTRY
+from backend.bridge.algo_launcher import ManagedDualNodeRunner
 from backend.bridge.hil_bridge import FpvFrameBroker, HilUdpProtocol
 from backend.core.engine import SimulationEngine
 from backend.schema.models import ManualInput
@@ -37,7 +38,21 @@ class SimServerState:
         self.hil_proto: HilUdpProtocol | None = None
         self.hil_transport: asyncio.DatagramTransport | None = None
         self.hil_udp_port = int(os.environ.get("HIL_UDP_PORT", "9001"))
+        self.algo_runner: ManagedDualNodeRunner | None = None
         self._task: asyncio.Task[None] | None = None
+
+    def sync_algo_runner(self) -> None:
+        if self.engine.agent_id == "algo_v1_vision":
+            if self.algo_runner is None:
+                self.algo_runner = ManagedDualNodeRunner(
+                    self.engine, self.fpv_broker, self.hil_udp_port
+                )
+            if self.hil_proto is not None and not self.algo_runner.is_running:
+                self.algo_runner.start()
+        else:
+            if self.algo_runner is not None:
+                self.algo_runner.stop()
+                self.algo_runner = None
 
     async def broadcast(self) -> None:
         if not self.clients:
@@ -64,6 +79,12 @@ class SimServerState:
             else:
                 if self.hil_proto is not None:
                     self.hil_proto.broadcast_sensors()
+                if self.engine.agent_id == "algo_v1_vision" and self.engine.demo_stage != self.engine.algo_v1_status:
+                    self.engine.demo_stage = self.engine.algo_v1_status
+                    self.engine.last_frame = self.engine.last_frame.model_copy(
+                        update={"demo_stage": self.engine.algo_v1_status}
+                    )
+                    await self.broadcast()
                 await asyncio.sleep(0.03)
 
 
@@ -94,6 +115,9 @@ async def lifespan(app: FastAPI):
                 await sim_state._task
             except asyncio.CancelledError:
                 pass
+        if sim_state.algo_runner is not None:
+            sim_state.algo_runner.stop()
+            sim_state.algo_runner = None
         if sim_state.hil_transport is not None:
             sim_state.hil_transport.close()
             sim_state.hil_transport = None
@@ -153,6 +177,7 @@ async def get_hil_status() -> dict[str, Any]:
     return {
         "agent_id": sim_state.engine.agent_id,
         "udp_port": sim_state.hil_udp_port if sim_state.hil_proto else None,
+        "algo_v1_active": bool(sim_state.algo_runner and sim_state.algo_runner.is_running),
         "ctrl": sim_state.hil_proto.status() if sim_state.hil_proto else {"peer_connected": False},
         "fpv": sim_state.fpv_broker.status(),
     }
@@ -180,6 +205,8 @@ async def reset_sim(body: ResetBody | None = None) -> dict[str, Any]:
     if spawn_id and spawn_id not in sim_state.engine.spawn_map:
         raise HTTPException(status_code=404, detail=f"Unknown spawn_id: {spawn_id}")
     frame = sim_state.engine.reset(spawn_id)
+    if sim_state.algo_runner is not None:
+        sim_state.algo_runner.reset(sim_state.engine.target_bay)
     await sim_state.broadcast()
     return frame.model_dump()
 
@@ -227,6 +254,8 @@ async def ws_sim(websocket: WebSocket) -> None:
             if cmd == "play":
                 if sim_state.engine.dwell_status == "completed":
                     sim_state.engine.reset()
+                    if sim_state.algo_runner is not None:
+                        sim_state.algo_runner.reset(sim_state.engine.target_bay)
                 sim_state.engine.running = True
                 await sim_state.broadcast()
             elif cmd == "pause":
@@ -238,6 +267,8 @@ async def ws_sim(websocket: WebSocket) -> None:
             elif cmd == "reset":
                 sim_state.engine.running = False
                 sim_state.engine.reset(msg.get("spawn_id"))
+                if sim_state.algo_runner is not None:
+                    sim_state.algo_runner.reset(sim_state.engine.target_bay)
                 await sim_state.broadcast()
             elif cmd == "teleport":
                 sid = str(msg.get("spawn_id", ""))
@@ -249,11 +280,20 @@ async def ws_sim(websocket: WebSocket) -> None:
                 aid = str(msg.get("agent_id", ""))
                 if aid in AGENT_REGISTRY:
                     sim_state.engine.select_agent(aid)
+                    sim_state.sync_algo_runner()
+                    if sim_state.algo_runner is not None:
+                        sim_state.algo_runner.reset(sim_state.engine.target_bay)
+                        sim_state.engine.demo_stage = sim_state.engine.algo_v1_status
+                        sim_state.engine.last_frame = sim_state.engine.last_frame.model_copy(
+                            update={"demo_stage": sim_state.engine.algo_v1_status}
+                        )
                     await sim_state.broadcast()
             elif cmd == "set_target_bay":
                 bay = str(msg.get("target_bay", "4"))
                 try:
                     sim_state.engine.set_target_bay(bay)
+                    if sim_state.algo_runner is not None:
+                        sim_state.algo_runner.reset(sim_state.engine.target_bay)
                     await sim_state.broadcast()
                 except KeyError:
                     pass

@@ -195,9 +195,9 @@ class AutonomousMissionPlanner:
             tof_left = min(telem.tof_ranges_m[8:15]) if len(telem.tof_ranges_m) == 15 else 1.2
 
             # Smooth proactive S-curve slalom inside fog straight
-            if tof_left < 0.72 and not self._fog_obs2_seen:
+            if tof_left < 0.85 and not self._fog_obs2_seen:
                 self._fog_obs1_seen = True
-                self._fog_lat_target_m = -0.105  # weave south past north cylinder
+                self._fog_lat_target_m = -0.115  # weave south past north cylinder
             elif self._fog_obs1_seen and (tof_right < 0.72 or fog_d > 0.58) and fog_d < 1.15:
                 self._fog_obs2_seen = True
                 self._fog_lat_target_m = 0.045   # weave north past south cylinder
@@ -244,8 +244,9 @@ class AutonomousMissionPlanner:
                 if perc.lane_valid:
                     steer_cmd = self._lane_pd_steer(perc.lane_error, gyro, kp=0.95, kd_gyro=0.26)
                 else:
-                    steer_cmd = self._heading_steer(-450.0, gyro)
-                if self.yaw_deg >= -420.0:
+                    # Hold eastbound heading (-450 deg) with gentle left bias near curve instead of -360
+                    steer_cmd = self._heading_steer(-445.0, gyro, gain=0.04, kd_gyro=0.14)
+                if self.yaw_deg >= -418.0:
                     self._inner_phase = "vertical_ab"
             elif self._inner_phase == "vertical_ab":
                 if perc.lane_valid:

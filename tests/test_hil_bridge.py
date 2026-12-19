@@ -319,3 +319,44 @@ def test_autonomous_planner_state_transitions() -> None:
         dt_s=0.06,
     )
     assert pl.state == "FOG_TOF_SLALOM"
+
+
+def test_managed_algo_v1_runner_lifecycle() -> None:
+    from fastapi.testclient import TestClient
+
+    from backend.bridge.algo_launcher import ManagedDualNodeRunner
+    from backend.bridge.server import app
+
+    with TestClient(app) as client:
+        ra = client.get("/api/agents")
+        assert ra.status_code == 200
+        ids = {a["agent_id"] for a in ra.json()["agents"]}
+        assert "algo_v1_vision" in ids
+
+    async def run_managed() -> None:
+        udp_port = _free_port(socket.SOCK_DGRAM)
+        eng = SimulationEngine(TRACK_V1, dt_s=0.02, agent_id="algo_v1_vision", target_bay="4")
+        broker = FpvFrameBroker()
+        loop = asyncio.get_running_loop()
+        transport, proto = await loop.create_datagram_endpoint(
+            lambda: HilUdpProtocol(eng),
+            local_addr=("127.0.0.1", udp_port),
+        )
+        runner = ManagedDualNodeRunner(eng, broker, udp_port, rate_hz=25.0)
+        try:
+            runner.start()
+            assert runner.is_running is True
+            for _ in range(12):
+                eng.step()
+                proto.broadcast_sensors()
+                await asyncio.sleep(0.03)
+            assert proto.rx_count >= 1
+            assert "视觉v1" in eng.algo_v1_status
+            runner.reset("2")
+            assert "待机" in eng.algo_v1_status
+        finally:
+            runner.stop()
+            assert runner.is_running is False
+            transport.close()
+
+    asyncio.run(run_managed())
