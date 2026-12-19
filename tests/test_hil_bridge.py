@@ -310,8 +310,8 @@ def test_autonomous_planner_state_transitions() -> None:
     assert pl.state == "OUTER_LOOP_PRE_FOG"
     assert cmd.target_v_mps > 0.2
 
-    # After rounding NW corner (yaw < -62 deg), enters fog -> switches to FOG_TOF_SLALOM
-    pl.yaw_deg = -75.0
+    # After rounding NW corner (yaw < -76 deg), enters fog -> switches to FOG_TOF_SLALOM
+    pl.yaw_deg = -78.0
     telem.tick_ms += 60
     pl.compute(
         PerceptionResult(True, 1000, 0.5, 0.5, 1.2, 1.2, in_fog=True, fog_score=0.85),
@@ -319,6 +319,25 @@ def test_autonomous_planner_state_transitions() -> None:
         dt_s=0.06,
     )
     assert pl.state == "FOG_TOF_SLALOM"
+
+    # Verify exact 50 Hz on_telem integration (no dropped yaw between ticks)
+    pl2 = AutonomousMissionPlanner(target_bay="4")
+    for k in range(51):
+        pl2.on_telem(
+            TelemMsg(
+                tick_ms=k * 20,
+                wheel_v_mps=0.5,
+                steer_rad=0.0,
+                yaw_rate_rad_s=-0.5,
+                pitch_deg=0.0,
+                roll_deg=0.0,
+                accel_z_g=1.0,
+                tof_ranges_m=[1.2] * 15,
+                ctrl_flags=0,
+            )
+        )
+    assert abs(pl2.dist_m - 0.5) < 0.01
+    assert abs(pl2.yaw_deg - (-28.65)) < 0.5
 
 
 def test_managed_algo_v1_runner_lifecycle() -> None:

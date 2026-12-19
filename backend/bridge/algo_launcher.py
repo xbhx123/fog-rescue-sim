@@ -162,6 +162,8 @@ class ManagedDualNodeRunner:
                             tm = decode_telem(payload, mseq)
                             if tm is not None:
                                 latest_telem = tm
+                                if self.engine.running:
+                                    planner.on_telem(tm)
 
                 jpeg = self.fpv_broker.get_latest_delayed()
                 perc = perc_backend.infer(jpeg, latest_telem)

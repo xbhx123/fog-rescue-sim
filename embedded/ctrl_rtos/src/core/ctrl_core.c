@@ -102,7 +102,7 @@ int ctrl_core_step(ctrl_state_t *st, const bsp_sensors_t *sensors, uint32_t now_
         st->last_telem_ms = now_ms;
         proto_telem_t telem;
         memset(&telem, 0, sizeof(telem));
-        telem.tick_ms = now_ms;
+        telem.tick_ms = sensors->valid ? sensors->sim_time_ms : now_ms;
         telem.wheel_v_mps = sensors->valid ? sensors->wheel_speed_mps : st->out_v_mps;
         telem.steer_rad = sensors->valid ? sensors->steer_angle_rad : st->out_steer_rad;
         telem.yaw_rate_rad_s = sensors->imu_yaw_rate_rad_s;

@@ -1,4 +1,4 @@
-"""Pluggable perception backends (zero ground truth; Vision + ToF + IMU / DL template)."""
+"""Pluggable perception backends (zero ground truth; dual-scanline Vision + ToF + IMU)."""
 
 from __future__ import annotations
 
@@ -32,7 +32,17 @@ class PerceptionResult:
     road_left_edge: float = 0.2
     road_right_edge: float = 0.8
     road_width_norm: float = 0.6
+    # Dual-scanline lookahead
+    far_valid: bool = False
+    far_lane_error: float = 0.0
+    far_left_edge: float = 0.2
+    far_right_edge: float = 0.8
+    near_valid: bool = False
+    near_lane_error: float = 0.0
+    near_left_edge: float = 0.2
+    near_right_edge: float = 0.8
     right_open: bool = False
+    near_right_open: bool = False
     left_open: bool = False
     red_sign_seen: bool = False
     bay_sign_right: bool = False
@@ -47,15 +57,15 @@ class PerceptionBackend(ABC):
 
 def _tof_sectors(telem: TelemMsg | None) -> tuple[float, float, float, float]:
     if telem is not None and len(telem.tof_ranges_m) == 15:
-        left = min(telem.tof_ranges_m[0:5])
+        right = min(telem.tof_ranges_m[0:5])
         center = min(telem.tof_ranges_m[5:10])
-        right = min(telem.tof_ranges_m[10:15])
+        left = min(telem.tof_ranges_m[10:15])
         return min(left, center, right), left, center, right
     return 1.20, 1.20, 1.20, 1.20
 
 
-def _close_1d_gaps(mask: np.ndarray, max_gap: int = 10) -> np.ndarray:
-    """Fill short False runs (arrows/stripes) bounded by True road pixels."""
+def _close_1d_gaps(mask: np.ndarray, max_gap: int = 12) -> np.ndarray:
+    """Fill short False runs (arrows/stripes/waffle ribs) bounded by True road pixels."""
     out = mask.copy()
     n = len(out)
     i = 0
@@ -107,10 +117,31 @@ class BaselinePerception(PerceptionBackend):
 
 
 class VisionPerception(PerceptionBackend):
-    """Fast zero-ground-truth FPV perception (JPEG -> 180x135 RGB NumPy masks)."""
+    """Fast zero-ground-truth dual-scanline FPV perception (180x135 RGB NumPy masks)."""
 
     W = 180
     H = 135
+
+    def _scan_band(
+        self, white_road: np.ndarray, fracs: tuple[float, ...], min_width_px: int = 14
+    ) -> tuple[bool, float, float, float]:
+        centers: list[float] = []
+        lefts: list[float] = []
+        rights: list[float] = []
+        for frac in fracs:
+            row = _close_1d_gaps(white_road[int(self.H * frac), :], max_gap=12)
+            run = _widest_true_run(row)
+            if run is not None and (run[1] - run[0]) >= min_width_px:
+                lx = run[0] / self.W
+                rx = run[1] / self.W
+                lefts.append(lx)
+                rights.append(rx)
+                centers.append(0.5 * (lx + rx))
+        if not centers:
+            return False, 0.0, 0.2, 0.8
+        ml = float(np.mean(lefts))
+        mr = float(np.mean(rights))
+        return True, float(0.5 - np.mean(centers)), ml, mr
 
     def infer(self, jpeg_frame: bytes | None, telem: TelemMsg | None) -> PerceptionResult:
         tof_min, tof_l, tof_c, tof_r = _tof_sectors(telem)
@@ -140,13 +171,12 @@ class VisionPerception(PerceptionBackend):
 
         r, g, b = arr[:, :, 0], arr[:, :, 1], arr[:, :, 2]
 
-        # Color segmentations calibrated only on synthetic scene appearance (no ground truth)
-        white_road = (r > 155) & (g > 160) & (b > 165) & (np.abs(r - b) < 32)
+        white_road = (r > 152) & (g > 158) & (b > 162) & (np.abs(r - b) < 34)
         blue_floor = (b > 130) & ((b - r) > 35)
         orange_vest = (r > 140) & (g > 55) & (g < 165) & (b < 80)
         bright_red = (r > 150) & (g < 75) & (b < 95)
 
-        # 1. Fog detection: milky desaturated brightness in upper-mid ROI + drop in dark sky/blue floor
+        # 1. Fog detection: milky desaturated brightness in upper-mid ROI + drop in blue floor
         mid_up = arr[int(self.H * 0.16):int(self.H * 0.56), :, :]
         mr, mg, mb = mid_up[:, :, 0], mid_up[:, :, 1], mid_up[:, :, 2]
         milky = (mr > 170) & (mg > 175) & (mb > 180) & (np.abs(mr - mb) < 28)
@@ -154,7 +184,7 @@ class VisionPerception(PerceptionBackend):
         blue_ratio = float(blue_floor[int(self.H * 0.52):, :].mean())
         in_fog = fog_score > 0.42 or (fog_score > 0.30 and blue_ratio < 0.04)
 
-        # 2. Pedestrian orange vest detection (crosswalk ROI)
+        # 2. Pedestrian orange vest detection
         ped_roi = orange_vest[int(self.H * 0.25):int(self.H * 0.72), :]
         ped_orange_ratio = float(ped_roi.mean())
         ped_detected = ped_orange_ratio > 0.008
@@ -164,12 +194,11 @@ class VisionPerception(PerceptionBackend):
         else:
             ped_cx = 0.5
 
-        # 3. Crosswalk stripe detection (dark <-> white transitions)
+        # 3. Crosswalk stripe detection
         crosswalk_detected = False
         for frac in (0.72, 0.78, 0.84):
             row_w = white_road[int(self.H * frac), :]
             row_d = (r[int(self.H * frac), :] < 60) & (g[int(self.H * frac), :] < 65) & (b[int(self.H * frac), :] < 75)
-            # Transitions between white and dark inside center band
             sub_w = row_w[int(self.W * 0.12):int(self.W * 0.88)]
             sub_d = row_d[int(self.W * 0.12):int(self.W * 0.88)]
             if sub_d.sum() > 8 and sub_w.sum() > 8:
@@ -178,48 +207,38 @@ class VisionPerception(PerceptionBackend):
                     crosswalk_detected = True
                     break
 
-        # 4. Lane scanlines (66%, 74%, 82%) with 1D gap closing over arrows/stripes
-        centers: list[float] = []
-        lefts: list[float] = []
-        rights: list[float] = []
-        for frac in (0.66, 0.74, 0.82):
-            row = _close_1d_gaps(white_road[int(self.H * frac), :], max_gap=10)
-            run = _widest_true_run(row)
-            if run is not None and (run[1] - run[0]) >= 18:
-                lx = run[0] / self.W
-                rx = run[1] / self.W
-                lefts.append(lx)
-                rights.append(rx)
-                centers.append(0.5 * (lx + rx))
+        # 4. Dual-scanline lane tracking (far lookahead + near anchor)
+        far_ok, far_err, far_l, far_r = self._scan_band(white_road, (0.56, 0.61), min_width_px=12)
+        near_ok, near_err, near_l, near_r = self._scan_band(white_road, (0.74, 0.82), min_width_px=18)
 
-        lane_valid = len(centers) > 0 and not in_fog
-        if centers:
-            road_left = float(np.mean(lefts))
-            road_right = float(np.mean(rights))
-            road_width = road_right - road_left
-            lane_error = float(0.5 - np.mean(centers))
+        far_valid = far_ok and not in_fog
+        near_valid = near_ok and not in_fog
+        lane_valid = (far_valid or near_valid)
+
+        if far_valid and near_valid:
+            lane_error = 0.55 * far_err + 0.45 * near_err
+            road_left = 0.35 * far_l + 0.65 * near_l
+            road_right = 0.35 * far_r + 0.65 * near_r
+        elif near_valid:
+            lane_error, road_left, road_right = near_err, near_l, near_r
+        elif far_valid:
+            lane_error, road_left, road_right = far_err, far_l, far_r
         else:
-            road_left, road_right, road_width, lane_error = 0.2, 0.8, 0.6, 0.0
+            lane_error, road_left, road_right = 0.0, 0.2, 0.8
+        road_width = road_right - road_left
 
-        # 5. Mid-ahead junction opening detection (y = 58%..64%)
-        j_row = _close_1d_gaps(white_road[int(self.H * 0.61), :], max_gap=8)
-        j_run = _widest_true_run(j_row)
-        right_open = False
-        left_open = False
-        if j_run is not None and not in_fog:
-            jl, jr = j_run[0] / self.W, j_run[1] / self.W
-            if jr > 0.90 and (jr - jl) > 0.56:
-                right_open = True
-            if jl < 0.10 and (jr - jl) > 0.56:
-                left_open = True
+        # 5. Junction openings (far + near right/left mouths)
+        right_open = bool(far_valid and far_r > 0.90 and (far_r - far_l) > 0.56)
+        left_open = bool(far_valid and far_l < 0.10 and (far_r - far_l) > 0.56)
+        near_right_open = bool(near_valid and near_r > 0.93 and (near_r - near_l) > 0.65)
 
-        # 6. Bright red sign detection (mid-upper ROI)
+        # 6. Bright red sign detection
         red_roi = bright_red[int(self.H * 0.22):int(self.H * 0.58), :]
         red_sign_seen = float(red_roi.mean()) > 0.006
 
         # 7. Bay sign on upper-right (red stripe under white signboard)
-        br_y0, br_y1 = int(self.H * 0.30), int(self.H * 0.60)
-        br_x0, br_x1 = int(self.W * 0.52), self.W
+        br_y0, br_y1 = int(self.H * 0.30), int(self.H * 0.58)
+        br_x0, br_x1 = int(self.W * 0.58), int(self.W * 0.99)
         red_right = bright_red[br_y0:br_y1, br_x0:br_x1]
         bay_sign_right = False
         bay_sign_rx = 1.0
@@ -227,7 +246,6 @@ class VisionPerception(PerceptionBackend):
             ys, xs = np.nonzero(red_right)
             cy = int(np.mean(ys)) + br_y0
             cx = int(np.mean(xs)) + br_x0
-            # Verify bright white signboard area right above the red bar
             up_y0 = max(0, cy - 18)
             up_y1 = max(up_y0 + 1, cy - 2)
             up_x0 = max(0, cx - 12)
@@ -264,7 +282,16 @@ class VisionPerception(PerceptionBackend):
             road_left_edge=round(road_left, 3),
             road_right_edge=round(road_right, 3),
             road_width_norm=round(road_width, 3),
+            far_valid=far_valid,
+            far_lane_error=round(far_err, 4),
+            far_left_edge=round(far_l, 3),
+            far_right_edge=round(far_r, 3),
+            near_valid=near_valid,
+            near_lane_error=round(near_err, 4),
+            near_left_edge=round(near_l, 3),
+            near_right_edge=round(near_r, 3),
             right_open=right_open,
+            near_right_open=near_right_open,
             left_open=left_open,
             red_sign_seen=red_sign_seen,
             bay_sign_right=bay_sign_right,
@@ -279,7 +306,6 @@ class DeepLearningTemplate(PerceptionBackend):
     def __init__(self, model_path: str) -> None:
         self.model_path = model_path
         self._fallback = VisionPerception()
-        # TODO: load ONNX/NCNN/PyTorch session here.
 
     def infer(self, jpeg_frame: bytes | None, telem: TelemMsg | None) -> PerceptionResult:
         return self._fallback.infer(jpeg_frame, telem)

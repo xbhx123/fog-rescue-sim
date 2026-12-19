@@ -58,6 +58,7 @@ def main() -> None:
                         t_msg = decode_telem(payload, mseq)
                         if t_msg is not None:
                             latest_telem = t_msg
+                            planner.on_telem(t_msg)
 
             jpeg = cam.read_jpeg() if cam is not None else None
             perc = perc_backend.infer(jpeg, latest_telem)
