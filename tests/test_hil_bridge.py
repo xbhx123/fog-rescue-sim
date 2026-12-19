@@ -20,12 +20,15 @@ from backend.bridge.hil_bridge import (
 )
 from backend.core.engine import SimulationEngine
 from embedded.algo_linux.hal_link import TcpLinkHAL
+from embedded.algo_linux.perception import PerceptionResult, VisionPerception
+from embedded.algo_linux.planner import AutonomousMissionPlanner
 from embedded.algo_linux.proto import (
     CTRL_FLAG_ALGO_LINK_OK,
     CTRL_FLAG_WATCHDOG_ESTOP,
     MSG_TELEM,
     CmdMsg,
     ProtoParser,
+    TelemMsg,
     decode_telem,
     encode_cmd,
 )
@@ -220,3 +223,99 @@ def test_dual_node_sil_end_to_end_and_watchdog() -> None:
             transport.close()
 
     asyncio.run(run_scenario())
+
+
+def _make_jpeg(rgb: "np.ndarray") -> bytes:
+    import io
+
+    from PIL import Image
+
+    buf = io.BytesIO()
+    Image.fromarray(rgb.astype("uint8"), mode="RGB").save(buf, format="JPEG", quality=85)
+    return buf.getvalue()
+
+
+def test_vision_perception_synthetic_scenes() -> None:
+    import numpy as np
+
+    vp = VisionPerception()
+    telem = TelemMsg(
+        tick_ms=100,
+        wheel_v_mps=0.25,
+        steer_rad=0.0,
+        yaw_rate_rad_s=0.0,
+        pitch_deg=0.0,
+        roll_deg=0.0,
+        accel_z_g=1.0,
+        tof_ranges_m=[1.2] * 15,
+        ctrl_flags=0,
+    )
+
+    # 1. Clear straight lane shifted slightly left + orange pedestrian on right
+    img = np.full((135, 180, 3), (23, 30, 38), dtype=np.uint8)
+    img[70:, :] = (67, 155, 247)  # blue floor
+    img[70:, 30:130] = (248, 250, 252)  # white road centered at x=80 (< 90)
+    img[45:80, 120:140] = (249, 115, 22)  # orange pedestrian vest
+    p1 = vp.infer(_make_jpeg(img), telem)
+    assert p1.has_frame is True
+    assert p1.in_fog is False
+    assert p1.lane_valid is True
+    assert p1.lane_error > 0.02  # road left -> positive steer
+    assert p1.ped_detected is True
+    assert p1.ped_cx > 0.6
+
+    # 2. Dense milky fog whiteout
+    fog_img = np.full((135, 180, 3), (236, 242, 246), dtype=np.uint8)
+    p2 = vp.infer(_make_jpeg(fog_img), telem)
+    assert p2.in_fog is True
+    assert p2.fog_score > 0.90
+
+    # 3. Red sign detection
+    red_img = np.full((135, 180, 3), (23, 30, 38), dtype=np.uint8)
+    red_img[40:65, 70:95] = (225, 29, 72)
+    p3 = vp.infer(_make_jpeg(red_img), telem)
+    assert p3.red_sign_seen is True
+
+
+def test_autonomous_planner_state_transitions() -> None:
+    pl = AutonomousMissionPlanner(target_bay="4")
+    telem = TelemMsg(
+        tick_ms=0,
+        wheel_v_mps=0.25,
+        steer_rad=0.0,
+        yaw_rate_rad_s=0.0,
+        pitch_deg=0.0,
+        roll_deg=0.0,
+        accel_z_g=1.0,
+        tof_ranges_m=[1.2] * 15,
+        ctrl_flags=0,
+    )
+    # Sees pedestrian -> yields
+    cmd = pl.compute(
+        PerceptionResult(True, 1000, 0.42, 1.2, 0.42, 1.2, ped_detected=True, ped_cx=0.55),
+        telem,
+        dt_s=0.05,
+    )
+    assert pl.state == "YIELD_PEDESTRIAN"
+    assert cmd.target_v_mps == 0.0
+
+    # Pedestrian clears for > 0.25s -> resumes pre-fog
+    for step in range(1, 8):
+        telem.tick_ms = step * 60
+        cmd = pl.compute(
+            PerceptionResult(True, 1000, 1.2, 1.2, 1.2, 1.2, ped_detected=False, lane_valid=True),
+            telem,
+            dt_s=0.06,
+        )
+    assert pl.state == "OUTER_LOOP_PRE_FOG"
+    assert cmd.target_v_mps > 0.2
+
+    # After rounding NW corner (yaw < -62 deg), enters fog -> switches to FOG_TOF_SLALOM
+    pl.yaw_deg = -75.0
+    telem.tick_ms += 60
+    pl.compute(
+        PerceptionResult(True, 1000, 0.5, 0.5, 1.2, 1.2, in_fog=True, fog_score=0.85),
+        telem,
+        dt_s=0.06,
+    )
+    assert pl.state == "FOG_TOF_SLALOM"

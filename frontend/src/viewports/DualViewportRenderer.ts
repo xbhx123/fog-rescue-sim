@@ -37,7 +37,11 @@ export class DualViewportRenderer {
     this.globalRenderer.shadowMap.enabled = true;
     this.globalRenderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
-    this.fpvRenderer = new THREE.WebGLRenderer({ canvas: fpvCanvas, antialias: true });
+    this.fpvRenderer = new THREE.WebGLRenderer({
+      canvas: fpvCanvas,
+      antialias: true,
+      preserveDrawingBuffer: true,
+    });
     this.fpvRenderer.setSize(720, 540, false);
     this.fpvRenderer.shadowMap.enabled = true;
     this.fpvRenderer.shadowMap.type = THREE.PCFSoftShadowMap;

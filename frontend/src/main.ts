@@ -97,7 +97,7 @@ function startFpvUpload(): void {
       "image/jpeg",
       0.72
     );
-  }, 66); // ~15 Hz FPV JPEG push
+  }, 50); // ~20 Hz FPV JPEG push
 }
 
 function updateHud(frame: VehicleStateFrame): void {
