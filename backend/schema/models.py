@@ -48,3 +48,9 @@ class VehicleStateFrame(BaseModel):
     dwell_remaining_s: float
     fog_alpha: float
     fog_enabled: bool
+    obstacle_hit: bool = False
+    min_obstacle_clearance_m: float = 9.99
+    on_bumpy_road: bool = False
+    bump_pitch_deg: float = 0.0
+    bump_roll_deg: float = 0.0
+    bump_heave_m: float = 0.0

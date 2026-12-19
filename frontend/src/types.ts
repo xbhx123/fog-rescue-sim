@@ -124,6 +124,30 @@ export interface TrackPayload {
         label: string;
       }>;
     };
+    fog_obstacles?: Array<{
+      id: string;
+      label?: string;
+      x_m: number;
+      y_m: number;
+      radius_m: number;
+      height_m: number;
+    }>;
+    bumpy_zones?: Array<{
+      id: string;
+      label?: string;
+      x_m: number;
+      y_m: number;
+      length_m: number;
+      width_m: number;
+      yaw_rad?: number;
+    }>;
+    disc_beacons?: Array<{
+      id: string;
+      x_m: number;
+      y_m: number;
+      radius_m: number;
+      height_m: number;
+    }>;
     zone_hints: ZoneHint[];
     spawn_points: SpawnPoint[];
   };
@@ -135,6 +159,9 @@ export interface TrackPayload {
     min_curve_radius_m: number | null;
     bay_count: number;
     side_bay_count?: number;
+    fog_obstacle_count?: number;
+    bumpy_zone_count?: number;
+    disc_beacon_count?: number;
   };
   demo_route?: DemoRoutePt[];
 }
@@ -170,6 +197,12 @@ export interface VehicleStateFrame {
   dwell_remaining_s: number;
   fog_alpha: number;
   fog_enabled: boolean;
+  obstacle_hit: boolean;
+  min_obstacle_clearance_m: number;
+  on_bumpy_road: boolean;
+  bump_pitch_deg: number;
+  bump_roll_deg: number;
+  bump_heave_m: number;
 }
 
 export interface CameraConfig {

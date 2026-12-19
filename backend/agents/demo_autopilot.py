@@ -73,23 +73,43 @@ class DemoAutopilotAgent(BaseAgent):
             i for i, p in enumerate(outer_pts) if p["x"] < 0.25 and p["y"] >= 1.80
         )
         n_outer = len(outer_pts) - 1
+        fog_obstacles = sampled_track.get("fog_obstacles", [])
+
         # Travel ~90% around outer_loop until reaching x=0.20, y≈0.54 heading north toward T-junction
         for step in range(n_outer):
             p = outer_pts[(start_idx + step) % n_outer]
             x, y = p["x"], p["y"]
             if y > 1.95 and x <= 2.30:
-                stage = "① 顶直道穿雾区 (F14 #012-#072)"
+                stage = "① 顶直道穿雾绕障 (F14 #012-#072)"
                 v_ref = 0.44 if 0.90 <= x <= 2.20 else 0.48
+                if 0.90 <= x <= 2.18 and fog_obstacles:
+                    dy_sum = 0.0
+                    for obs in fog_obstacles:
+                        ox = float(obs["x_m"])
+                        oy = float(obs["y_m"])
+                        gauss = math.exp(-((x - ox) / 0.17) ** 2)
+                        if oy > 2.20:
+                            dy_sum += -0.082 * gauss
+                        else:
+                            dy_sum += 0.055 * gauss
+                    y = max(2.06, min(2.262, y + dy_sum))
+                if 1.00 <= x <= 2.05 and fog_obstacles:
+                    v_ref = 0.36
+                    la = 0.20
+                else:
+                    la = 0.22 if v_ref < 0.40 else 0.27
             elif x > 2.65:
                 stage = "② 右外直道向南 (F14 #084-#120)"
                 v_ref = 0.36 if (y > 1.85 or y < 0.55) else 0.50
+                la = 0.22 if v_ref < 0.40 else 0.27
             elif y < 0.42:
                 stage = "③ 底直道红牌/方格线/二维码 (F14 #132-#169)"
                 v_ref = 0.36 if (x > 2.60 or x < 0.58) else 0.48
+                la = 0.22 if v_ref < 0.40 else 0.27
             else:
                 stage = "④ 左直道趋近内支路 T 口 (F14 #178-#186)"
                 v_ref = 0.42
-            la = 0.22 if v_ref < 0.40 else 0.27
+                la = 0.27
             add_pt(x, y, stage, v_ref, la)
             # Stop on left vertical straight before T-junction at (0.20, 0.65)
             if step > 100 and x < 0.25 and 0.48 <= y <= 0.58:

@@ -175,7 +175,12 @@ button:hover {
 .fog-overlay {
   position: absolute;
   inset: 0;
-  background: #f1f6fa;
+  background: radial-gradient(
+    ellipse at 50% 45%,
+    rgba(245, 249, 252, 0.95) 0%,
+    rgba(232, 240, 248, 0.72) 55%,
+    rgba(210, 224, 238, 0.45) 100%
+  );
   opacity: 0;
   pointer-events: none;
 }

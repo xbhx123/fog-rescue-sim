@@ -49,8 +49,19 @@ function updateHud(frame: VehicleStateFrame): void {
   document.getElementById("kFog")!.textContent = `雾 ${frame.fog_alpha.toFixed(2)}`;
 
   const kb = document.getElementById("kBounds")!;
-  kb.textContent = frame.in_bounds ? "界内" : "越界!";
-  kb.style.color = frame.in_bounds ? "#6ee7b7" : "#f87171";
+  if (frame.obstacle_hit) {
+    kb.textContent = "撞障!";
+    kb.style.color = "#f87171";
+  } else if (!frame.in_bounds) {
+    kb.textContent = "越界!";
+    kb.style.color = "#f87171";
+  } else if (frame.on_bumpy_road) {
+    kb.textContent = "颠簸";
+    kb.style.color = "#fbbf24";
+  } else {
+    kb.textContent = "界内";
+    kb.style.color = "#6ee7b7";
+  }
 
   if (frame.dwell_status === "counting") {
     dwellHud.style.display = "block";

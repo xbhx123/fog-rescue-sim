@@ -247,6 +247,9 @@ class TrackSampler:
             "side_bays": side_bays_out,
             "side_bays_meta": scfg or {},
             "markings": raw.get("markings", {}),
+            "fog_obstacles": raw.get("fog_obstacles", []),
+            "bumpy_zones": raw.get("bumpy_zones", []),
+            "disc_beacons": raw.get("disc_beacons", []),
             "zone_hints": raw.get("zone_hints", []),
             "spawn_points": raw.get("spawn_points", []),
         }
@@ -318,6 +321,29 @@ def validate_track_topology(
             if ox > 1e-4 and oy > 1e-4:
                 errors.append(f"Side bays {sb['id']} and {sb2['id']} overlap")
 
+    fog_obstacles = sampled.get("fog_obstacles", [])
+    for obs in fog_obstacles:
+        ox, oy, r = float(obs["x_m"]), float(obs["y_m"]), float(obs["radius_m"])
+        if ox - r < 0.0 or ox + r > w or oy - r < 0.0 or oy + r > h:
+            errors.append(f"Fog obstacle {obs.get('id')} exceeds arena inner bounds")
+
+    bumpy_zones = sampled.get("bumpy_zones", [])
+    for bz in bumpy_zones:
+        bx, by = float(bz["x_m"]), float(bz["y_m"])
+        hl, hw = 0.5 * float(bz["length_m"]), 0.5 * float(bz["width_m"])
+        ang = float(bz.get("yaw_rad", 0.0))
+        ca, sa = abs(math.cos(ang)), abs(math.sin(ang))
+        ex = hl * ca + hw * sa
+        ey = hl * sa + hw * ca
+        if bx - ex < 0.0 or bx + ex > w or by - ey < 0.0 or by + ey > h:
+            errors.append(f"Bumpy zone {bz.get('id')} exceeds arena inner bounds")
+
+    disc_beacons = sampled.get("disc_beacons", [])
+    for dc in disc_beacons:
+        dx, dy, r = float(dc["x_m"]), float(dc["y_m"]), float(dc["radius_m"])
+        if dx - r < 0.0 or dx + r > w or dy - r < 0.0 or dy + r > h:
+            errors.append(f"Disc beacon {dc.get('id')} exceeds arena inner bounds")
+
     return {
         "valid": len(errors) == 0,
         "errors": errors,
@@ -331,6 +357,9 @@ def validate_track_topology(
         "min_curve_radius_m": round(min_radius, 4) if min_radius < float("inf") else None,
         "bay_count": len(bays),
         "side_bay_count": len(side_bays),
+        "fog_obstacle_count": len(fog_obstacles),
+        "bumpy_zone_count": len(bumpy_zones),
+        "disc_beacon_count": len(disc_beacons),
     }
 
 

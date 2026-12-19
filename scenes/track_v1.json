@@ -5,7 +5,7 @@
   "status": "engineering_assumption_from_videos",
   "evidence_refs": ["A01", "A05", "V01", "V02", "V04", "F14"],
   "arena": {
-    "surface_color": "#5b9bf6",
+    "surface_color": "#439bf7",
     "sky_color": "#171e26",
     "inner_width_m": 3.20,
     "inner_height_m": 2.40,
@@ -86,10 +86,10 @@
       {"x_m": 2.15, "y_m": 2.20, "width_m": 0.30, "yaw_rad": 0.0, "label": "雾区出口门"}
     ],
     "start_finish": {
-      "x_m": 1.26,
+      "x_m": 1.02,
       "y_m": 0.20,
       "yaw_rad": 3.1416,
-      "length_m": 0.10,
+      "length_m": 0.08,
       "width_m": 0.30
     },
     "crosswalk": {
@@ -100,10 +100,22 @@
       "width_m": 0.30
     },
     "sign_markers": [
-      {"id": "red_sign_ref", "kind": "red_sign_placeholder", "x_m": 1.46, "y_m": 0.42, "yaw_rad": 0.7854, "label": "红牌"},
-      {"id": "qr_sign_ref", "kind": "qrcode_placeholder", "x_m": 1.05, "y_m": 0.04, "yaw_rad": 0.7854, "label": "二维码牌"}
+      {"id": "red_sign_ref", "kind": "red_sign_placeholder", "x_m": 1.10, "y_m": 0.42, "yaw_rad": 0.7854, "label": "红牌"},
+      {"id": "qr_sign_ref", "kind": "qrcode_placeholder", "x_m": 0.88, "y_m": 0.04, "yaw_rad": 0.7854, "label": "二维码牌"}
     ]
   },
+  "fog_obstacles": [
+    {"id": "fog_obs_1", "label": "雾区障碍 1", "x_m": 1.26, "y_m": 2.305, "radius_m": 0.036, "height_m": 0.14},
+    {"id": "fog_obs_2", "label": "雾区障碍 2", "x_m": 1.82, "y_m": 2.095, "radius_m": 0.036, "height_m": 0.14}
+  ],
+  "bumpy_zones": [
+    {"id": "bumpy_1", "label": "颠簸路面", "x_m": 1.12, "y_m": 0.65, "length_m": 0.48, "width_m": 0.28, "yaw_rad": 0.0}
+  ],
+  "disc_beacons": [
+    {"id": "disc_1", "x_m": 0.56, "y_m": 1.02, "radius_m": 0.045, "height_m": 0.012},
+    {"id": "disc_2", "x_m": 1.98, "y_m": 1.98, "radius_m": 0.045, "height_m": 0.012},
+    {"id": "disc_3", "x_m": 1.78, "y_m": 0.42, "radius_m": 0.045, "height_m": 0.012}
+  ],
   "zone_hints": [
     {
       "id": "zone_1_fog",

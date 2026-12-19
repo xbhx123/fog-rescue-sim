@@ -173,10 +173,52 @@ class SimulationEngine:
             self.dwell_elapsed_s = 0.0
             self.dwell_status = "none"
 
+    def _check_obstacles_and_bumps(self) -> tuple[bool, float, bool, float, float, float]:
+        min_clearance = 9.99
+        for obs in self.track.get("fog_obstacles", []):
+            clr = self.vehicle.clearance_to_circle(
+                float(obs["x_m"]), float(obs["y_m"]), float(obs["radius_m"])
+            )
+            if clr < min_clearance:
+                min_clearance = clr
+        obstacle_hit = min_clearance < 0.0
+
+        on_bumpy = False
+        for bz in self.track.get("bumpy_zones", []):
+            dx = self.vehicle.x - float(bz["x_m"])
+            dy = self.vehicle.y - float(bz["y_m"])
+            ang = float(bz.get("yaw_rad", 0.0))
+            c, s = math.cos(-ang), math.sin(-ang)
+            lx = dx * c - dy * s
+            ly = dx * s + dy * c
+            if abs(lx) <= 0.5 * float(bz["length_m"]) and abs(ly) <= 0.5 * float(bz["width_m"]):
+                on_bumpy = True
+                break
+
+        bump_pitch_deg = 0.0
+        bump_roll_deg = 0.0
+        bump_heave_m = 0.0
+        if on_bumpy and abs(self.vehicle.v) > 0.03:
+            phase = self.time_s * 18.0 + self.vehicle.x * 48.0 + self.vehicle.y * 48.0
+            amp = min(1.0, abs(self.vehicle.v) / 0.35)
+            bump_pitch_deg = round(1.8 * math.sin(phase) * amp, 3)
+            bump_roll_deg = round(1.2 * math.cos(phase * 0.79) * amp, 3)
+            bump_heave_m = round(0.004 * math.sin(phase * 1.25) * amp, 5)
+
+        return obstacle_hit, round(min_clearance, 4), on_bumpy, bump_pitch_deg, bump_roll_deg, bump_heave_m
+
     def _build_frame(self) -> VehicleStateFrame:
         x3d, y3d, z3d = arena2d_to_yup3d(self.vehicle.x, self.vehicle.y, 0.0, self.arena_h)
         road_id, zone = self._classify_location(self.vehicle.x, self.vehicle.y)
         fog_alpha = self._compute_fog_alpha(self.vehicle.x, self.vehicle.y)
+        (
+            obstacle_hit,
+            min_clearance,
+            on_bumpy,
+            bump_pitch_deg,
+            bump_roll_deg,
+            bump_heave_m,
+        ) = self._check_obstacles_and_bumps()
         remaining = max(0.0, round(self.DWELL_TARGET_S - self.dwell_elapsed_s, 2))
         if self.dwell_status == "completed":
             remaining = 0.0
@@ -206,6 +248,12 @@ class SimulationEngine:
             dwell_remaining_s=remaining,
             fog_alpha=fog_alpha,
             fog_enabled=self.fog_enabled,
+            obstacle_hit=obstacle_hit,
+            min_obstacle_clearance_m=min_clearance,
+            on_bumpy_road=on_bumpy,
+            bump_pitch_deg=bump_pitch_deg,
+            bump_roll_deg=bump_roll_deg,
+            bump_heave_m=bump_heave_m,
         )
 
     def step(self) -> VehicleStateFrame:
@@ -220,7 +268,9 @@ class SimulationEngine:
             cmd = self.manual_agent.step(self.dt_s)
             self.demo_stage = "手动试驾"
 
-        self.vehicle.step(cmd.target_v_mps, cmd.target_steer_rad, self.dt_s)
+        _, _, on_bumpy, _, _, _ = self._check_obstacles_and_bumps()
+        target_v = cmd.target_v_mps * (0.88 if on_bumpy else 1.0)
+        self.vehicle.step(target_v, cmd.target_steer_rad, self.dt_s)
         self.step_count += 1
         self.time_s = round(self.step_count * self.dt_s, 4)
 

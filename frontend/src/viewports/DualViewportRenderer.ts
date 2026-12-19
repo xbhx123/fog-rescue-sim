@@ -34,9 +34,13 @@ export class DualViewportRenderer {
 
     this.globalRenderer = new THREE.WebGLRenderer({ canvas: globalCanvas, antialias: true });
     this.globalRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.globalRenderer.shadowMap.enabled = true;
+    this.globalRenderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     this.fpvRenderer = new THREE.WebGLRenderer({ canvas: fpvCanvas, antialias: true });
     this.fpvRenderer.setSize(720, 540, false);
+    this.fpvRenderer.shadowMap.enabled = true;
+    this.fpvRenderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     this.perspCam = new THREE.PerspectiveCamera(46, 1.4, 0.05, 30);
     this.perspCam.layers.enable(LAYER_WORLD);
@@ -115,20 +119,26 @@ export class DualViewportRenderer {
     const fz = -Math.sin(frame.yaw_rad);
     const camX = frame.x_3d + 0.14 * fx;
     const camZ = frame.z_3d + 0.14 * fz;
-    const camY = this.camCfg.camHeightM;
+    const camY = this.camCfg.camHeightM + frame.bump_heave_m;
 
-    const pitchRad = THREE.MathUtils.degToRad(this.camCfg.pitchDeg);
+    const pitchRad = THREE.MathUtils.degToRad(this.camCfg.pitchDeg + frame.bump_pitch_deg);
+    const rollRad = THREE.MathUtils.degToRad(frame.bump_roll_deg);
     const lookDist = 1.4;
     const lookY = camY + lookDist * Math.tan(pitchRad);
 
+    // Roll camera up vector around forward axis (fx, 0, fz) -> right vector = (-fz, 0, fx)
+    const upX = -fz * Math.sin(rollRad);
+    const upY = Math.cos(rollRad);
+    const upZ = fx * Math.sin(rollRad);
+
     this.fpvCam.position.set(camX, camY, camZ);
-    this.fpvCam.up.set(0, 1, 0);
+    this.fpvCam.up.set(upX, upY, upZ);
     this.fpvCam.lookAt(camX + lookDist * fx, lookY, camZ + lookDist * fz);
 
     // Apply Three.js FogExp2 + billboard QR/red signs toward FPV camera ONLY during FPV render
     this.world.faceCameraForFpv(this.fpvCam.position);
     if (frame.fog_enabled && frame.fog_alpha > 0.02) {
-      const density = 0.35 + frame.fog_alpha * 3.8;
+      const density = 0.35 + frame.fog_alpha * 2.7;
       this.world.scene.fog = new THREE.FogExp2(0xeef4f8, density);
     } else {
       this.world.scene.fog = null;
@@ -138,7 +148,7 @@ export class DualViewportRenderer {
     this.world.restoreGlobalSignYaw();
 
     if (this.fogOverlayEl) {
-      const whiteOp = frame.fog_enabled ? Math.min(0.86, frame.fog_alpha * 0.88) : 0.0;
+      const whiteOp = frame.fog_enabled ? Math.min(0.58, frame.fog_alpha * 0.60) : 0.0;
       this.fogOverlayEl.style.opacity = String(whiteOp);
     }
   }

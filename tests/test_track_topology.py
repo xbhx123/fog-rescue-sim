@@ -27,6 +27,9 @@ def test_track_v1_geometry_and_constraints() -> None:
     assert val["min_curve_radius_m"] is not None and val["min_curve_radius_m"] >= 0.288
     assert val["bay_count"] == 4
     assert val["side_bay_count"] == 2
+    assert val["fog_obstacle_count"] == 2
+    assert val["bumpy_zone_count"] == 1
+    assert val["disc_beacon_count"] == 3
     assert [b["label"] for b in sampled["parking_bays"]] == ["1", "4", "2", "3"]
     assert [b["label"] for b in sampled["side_bays"]] == ["A", "B"]
 
@@ -45,12 +48,19 @@ def test_demo_autopilot_full_sequence_and_parking() -> None:
         eng = SimulationEngine(TRACK_V1, dt_s=0.02, agent_id="demo_autopilot", target_bay=bay)
         max_fog = 0.0
         saw_counting = False
+        saw_bumpy = False
         visited_roads: set[str] = set()
         for _ in range(2500):
             f = eng.step()
             assert f.in_bounds is True, f"Bay {bay} went out of bounds at step {f.step}"
+            assert f.obstacle_hit is False, (
+                f"Bay {bay} hit fog obstacle at step {f.step} ({f.x_m}, {f.y_m}) "
+                f"clr={f.min_obstacle_clearance_m}"
+            )
             max_fog = max(max_fog, f.fog_alpha)
             visited_roads.add(f.active_road_id)
+            if f.on_bumpy_road:
+                saw_bumpy = True
             if f.dwell_status == "counting":
                 saw_counting = True
             if f.dwell_status == "completed":
@@ -58,6 +68,7 @@ def test_demo_autopilot_full_sequence_and_parking() -> None:
 
         last = eng.last_frame
         assert max_fog >= 0.90
+        assert saw_bumpy is True
         assert {"outer_loop", "inner_loop_u", f"bay_{bay}"} <= visited_roads
         assert saw_counting is True
         assert last.dwell_status == "completed"
