@@ -1,4 +1,4 @@
-"""Pluggable perception backends (zero ground truth; dual-scanline Vision + ToF + IMU)."""
+"""Pluggable perception backends (zero ground truth; continuity-tracked Vision + ToF + IMU)."""
 
 from __future__ import annotations
 
@@ -32,15 +32,19 @@ class PerceptionResult:
     road_left_edge: float = 0.2
     road_right_edge: float = 0.8
     road_width_norm: float = 0.6
-    # Dual-scanline lookahead
+    # Triple-scanline lookahead (far / mid / near)
     far_valid: bool = False
     far_lane_error: float = 0.0
     far_left_edge: float = 0.2
     far_right_edge: float = 0.8
+    mid_valid: bool = False
+    mid_lane_error: float = 0.0
     near_valid: bool = False
     near_lane_error: float = 0.0
     near_left_edge: float = 0.2
     near_right_edge: float = 0.8
+    curvature_preview: float = 0.0  # far_lane_error - near_lane_error (+ left, - right)
+    road_continuity_ok: bool = True
     right_open: bool = False
     near_right_open: bool = False
     left_open: bool = False
@@ -64,7 +68,7 @@ def _tof_sectors(telem: TelemMsg | None) -> tuple[float, float, float, float]:
     return 1.20, 1.20, 1.20, 1.20
 
 
-def _close_1d_gaps(mask: np.ndarray, max_gap: int = 12) -> np.ndarray:
+def _close_1d_gaps(mask: np.ndarray, max_gap: int = 14) -> np.ndarray:
     """Fill short False runs (arrows/stripes/waffle ribs) bounded by True road pixels."""
     out = mask.copy()
     n = len(out)
@@ -82,9 +86,8 @@ def _close_1d_gaps(mask: np.ndarray, max_gap: int = 12) -> np.ndarray:
     return out
 
 
-def _widest_true_run(mask: np.ndarray) -> tuple[int, int] | None:
-    best: tuple[int, int] | None = None
-    best_len = 0
+def _all_true_runs(mask: np.ndarray, min_width_px: int) -> list[tuple[int, int]]:
+    runs: list[tuple[int, int]] = []
     n = len(mask)
     i = 0
     while i < n:
@@ -92,13 +95,12 @@ def _widest_true_run(mask: np.ndarray) -> tuple[int, int] | None:
             j = i
             while j < n and mask[j]:
                 j += 1
-            if (j - i) > best_len:
-                best_len = j - i
-                best = (i, j)
+            if (j - i) >= min_width_px:
+                runs.append((i, j))
             i = j
         else:
             i += 1
-    return best
+    return runs
 
 
 class BaselinePerception(PerceptionBackend):
@@ -117,31 +119,58 @@ class BaselinePerception(PerceptionBackend):
 
 
 class VisionPerception(PerceptionBackend):
-    """Fast zero-ground-truth dual-scanline FPV perception (180x135 RGB NumPy masks)."""
+    """Fast zero-ground-truth continuity-tracked triple-scanline FPV perception (180x135 RGB)."""
 
     W = 180
     H = 135
 
-    def _scan_band(
-        self, white_road: np.ndarray, fracs: tuple[float, ...], min_width_px: int = 14
-    ) -> tuple[bool, float, float, float]:
+    def _scan_band_anchored(
+        self,
+        white_road: np.ndarray,
+        fracs: tuple[float, ...],
+        anchor_range: tuple[float, float] | None = None,
+        min_width_px: int = 14,
+    ) -> tuple[bool, float, float, float, bool]:
+        """Scan row band; when anchored, prefer runs connected to nearer road and reject jumps."""
         centers: list[float] = []
         lefts: list[float] = []
         rights: list[float] = []
+        saw_disconnected = False
+
         for frac in fracs:
-            row = _close_1d_gaps(white_road[int(self.H * frac), :], max_gap=12)
-            run = _widest_true_run(row)
-            if run is not None and (run[1] - run[0]) >= min_width_px:
-                lx = run[0] / self.W
-                rx = run[1] / self.W
-                lefts.append(lx)
-                rights.append(rx)
-                centers.append(0.5 * (lx + rx))
+            row = _close_1d_gaps(white_road[int(self.H * frac), :], max_gap=14)
+            runs = _all_true_runs(row, min_width_px)
+            if not runs:
+                continue
+
+            if anchor_range is None:
+                chosen = max(runs, key=lambda r: r[1] - r[0])
+            else:
+                a_l, a_r = anchor_range
+                a_c = 0.5 * (a_l + a_r)
+                overlapping = [
+                    r for r in runs if (r[1] / self.W) >= (a_l - 0.14) and (r[0] / self.W) <= (a_r + 0.14)
+                ]
+                if overlapping:
+                    chosen = max(
+                        overlapping,
+                        key=lambda r: (r[1] - r[0]) - 1.8 * abs(0.5 * (r[0] + r[1]) / self.W - a_c) * self.W,
+                    )
+                else:
+                    saw_disconnected = True
+                    continue
+
+            lx = chosen[0] / self.W
+            rx = chosen[1] / self.W
+            lefts.append(lx)
+            rights.append(rx)
+            centers.append(0.5 * (lx + rx))
+
         if not centers:
-            return False, 0.0, 0.2, 0.8
+            return False, 0.0, 0.2, 0.8, (not saw_disconnected)
         ml = float(np.mean(lefts))
         mr = float(np.mean(rights))
-        return True, float(0.5 - np.mean(centers)), ml, mr
+        return True, float(0.5 - np.mean(centers)), ml, mr, True
 
     def infer(self, jpeg_frame: bytes | None, telem: TelemMsg | None) -> PerceptionResult:
         tof_min, tof_l, tof_c, tof_r = _tof_sectors(telem)
@@ -207,25 +236,54 @@ class VisionPerception(PerceptionBackend):
                     crosswalk_detected = True
                     break
 
-        # 4. Dual-scanline lane tracking (far lookahead + near anchor)
-        far_ok, far_err, far_l, far_r = self._scan_band(white_road, (0.56, 0.61), min_width_px=12)
-        near_ok, near_err, near_l, near_r = self._scan_band(white_road, (0.74, 0.82), min_width_px=18)
+        # 4. Continuity-tracked bottom-to-top triple-scanline lane tracking (near -> mid -> far)
+        near_ok, near_err, near_l, near_r, _ = self._scan_band_anchored(
+            white_road, (0.76, 0.83), anchor_range=None, min_width_px=18
+        )
+        mid_anchor = (near_l, near_r) if near_ok else None
+        mid_ok, mid_err, mid_l, mid_r, mid_cont = self._scan_band_anchored(
+            white_road, (0.66, 0.71), anchor_range=mid_anchor, min_width_px=14
+        )
+        far_anchor = (mid_l, mid_r) if mid_ok else mid_anchor
+        far_ok, far_err, far_l, far_r, far_cont = self._scan_band_anchored(
+            white_road, (0.56, 0.61), anchor_range=far_anchor, min_width_px=12
+        )
 
-        far_valid = far_ok and not in_fog
         near_valid = near_ok and not in_fog
-        lane_valid = (far_valid or near_valid)
+        mid_valid = mid_ok and not in_fog
+        far_valid = far_ok and not in_fog
+        road_continuity_ok = bool((mid_cont and far_cont) if not in_fog else True)
+        lane_valid = near_valid or mid_valid or far_valid
 
-        if far_valid and near_valid:
+        if far_valid and mid_valid and near_valid:
+            lane_error = 0.40 * far_err + 0.35 * mid_err + 0.25 * near_err
+            road_left = 0.20 * far_l + 0.30 * mid_l + 0.50 * near_l
+            road_right = 0.20 * far_r + 0.30 * mid_r + 0.50 * near_r
+        elif far_valid and near_valid:
             lane_error = 0.55 * far_err + 0.45 * near_err
             road_left = 0.35 * far_l + 0.65 * near_l
             road_right = 0.35 * far_r + 0.65 * near_r
+        elif mid_valid and near_valid:
+            lane_error = 0.55 * mid_err + 0.45 * near_err
+            road_left = 0.40 * mid_l + 0.60 * near_l
+            road_right = 0.40 * mid_r + 0.60 * near_r
         elif near_valid:
             lane_error, road_left, road_right = near_err, near_l, near_r
+        elif mid_valid:
+            lane_error, road_left, road_right = mid_err, mid_l, mid_r
         elif far_valid:
             lane_error, road_left, road_right = far_err, far_l, far_r
         else:
             lane_error, road_left, road_right = 0.0, 0.2, 0.8
         road_width = road_right - road_left
+
+        # Curvature preview: + when far road bends left ahead, - when bending right ahead
+        if far_valid and near_valid:
+            curvature_preview = far_err - near_err
+        elif mid_valid and near_valid:
+            curvature_preview = (mid_err - near_err) * 1.4
+        else:
+            curvature_preview = 0.0
 
         # 5. Junction openings (far + near right/left mouths)
         right_open = bool(far_valid and far_r > 0.90 and (far_r - far_l) > 0.56)
@@ -286,10 +344,14 @@ class VisionPerception(PerceptionBackend):
             far_lane_error=round(far_err, 4),
             far_left_edge=round(far_l, 3),
             far_right_edge=round(far_r, 3),
+            mid_valid=mid_valid,
+            mid_lane_error=round(mid_err, 4),
             near_valid=near_valid,
             near_lane_error=round(near_err, 4),
             near_left_edge=round(near_l, 3),
             near_right_edge=round(near_r, 3),
+            curvature_preview=round(curvature_preview, 4),
+            road_continuity_ok=road_continuity_ok,
             right_open=right_open,
             near_right_open=near_right_open,
             left_open=left_open,

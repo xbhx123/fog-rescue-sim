@@ -339,6 +339,57 @@ def test_autonomous_planner_state_transitions() -> None:
     assert abs(pl2.dist_m - 0.5) < 0.01
     assert abs(pl2.yaw_deg - (-28.65)) < 0.5
 
+    # Verify fog barrier heading envelope flattens as car approaches north border
+    pl_fog = AutonomousMissionPlanner(target_bay="4")
+    pl_fog._fog_yaw_ref = -90.0
+    pl_fog._fog_lat_target_m = 0.068
+    pl_fog._fog_lat_m = 0.00
+    yaw_far = pl_fog._fog_barrier_desired_yaw()
+    pl_fog._fog_lat_m = 0.066
+    yaw_near_border = pl_fog._fog_barrier_desired_yaw()
+    assert yaw_far > yaw_near_border > -90.0
+    assert (yaw_near_border - (-90.0)) <= 4.0
+
+    # Verify westbound corridor bay turn-in ordering: 3 -> 2 -> 4 -> 1
+    d = AutonomousMissionPlanner.BAY_TURN_DIST_M
+    assert d["3"] < d["2"] < d["4"] < d["1"]
+
+
+def test_vision_perception_continuity_and_curvature() -> None:
+    import numpy as np
+
+    vp = VisionPerception()
+    telem = TelemMsg(
+        tick_ms=100,
+        wheel_v_mps=0.25,
+        steer_rad=0.0,
+        yaw_rate_rad_s=0.0,
+        pitch_deg=0.0,
+        roll_deg=0.0,
+        accel_z_g=1.0,
+        tof_ranges_m=[1.2] * 15,
+        ctrl_flags=0,
+    )
+
+    # 1. Disconnected wide white strip in far band on opposite side across blue gap -> rejected
+    img_disc = np.full((135, 180, 3), (67, 155, 247), dtype=np.uint8)
+    img_disc[98:, 15:65] = (248, 250, 252)    # near band road on left (x=15..65)
+    img_disc[72:86, 115:175] = (248, 250, 252)  # disconnected far strip on far right (x=115..175)
+    pd = vp.infer(_make_jpeg(img_disc), telem)
+    assert pd.near_valid is True
+    assert pd.far_valid is False
+    assert pd.road_continuity_ok is False
+
+    # 2. Left-curving continuous road -> positive curvature_preview
+    img_curve = np.full((135, 180, 3), (67, 155, 247), dtype=np.uint8)
+    img_curve[98:, 70:120] = (248, 250, 252)    # near centered ~95
+    img_curve[86:98, 52:102] = (248, 250, 252)  # mid shifted left ~77
+    img_curve[72:86, 35:85] = (248, 250, 252)   # far shifted further left ~60
+    pc = vp.infer(_make_jpeg(img_curve), telem)
+    assert pc.near_valid is True and pc.mid_valid is True and pc.far_valid is True
+    assert pc.road_continuity_ok is True
+    assert pc.curvature_preview > 0.12
+
 
 def test_managed_algo_v1_runner_lifecycle() -> None:
     from fastapi.testclient import TestClient
