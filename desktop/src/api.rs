@@ -53,25 +53,31 @@ pub enum AppEvent {
 }
 
 pub struct BackendProcess {
-    child: Child,
+    child: Option<Child>,
 }
 
 impl Drop for BackendProcess {
     fn drop(&mut self) {
-        // Ask uvicorn to run its graceful shutdown, then hard-stop if it lingers.
-        let pid = self.child.id() as i32;
-        unsafe {
-            libc::kill(pid, libc::SIGTERM);
-        }
-        let deadline = std::time::Instant::now() + Duration::from_secs(3);
-        while std::time::Instant::now() < deadline {
-            if let Ok(Some(_)) = self.child.try_wait() {
-                return;
+        let Some(child) = self.child.as_mut() else {
+            return;
+        };
+        #[cfg(unix)]
+        {
+            // Ask uvicorn to run its graceful shutdown, then hard-stop if it lingers.
+            let pid = child.id() as i32;
+            unsafe {
+                libc::kill(pid, libc::SIGTERM);
             }
-            std::thread::sleep(Duration::from_millis(50));
+            let deadline = std::time::Instant::now() + Duration::from_secs(3);
+            while std::time::Instant::now() < deadline {
+                if let Ok(Some(_)) = child.try_wait() {
+                    return;
+                }
+                std::thread::sleep(Duration::from_millis(50));
+            }
         }
-        let _ = self.child.kill();
-        let _ = self.child.wait();
+        let _ = child.kill();
+        let _ = child.wait();
     }
 }
 
@@ -88,16 +94,18 @@ pub fn start_local_backend() -> anyhow::Result<(BackendProcess, String, Option<S
     if let Ok(base) = std::env::var("FOG_BACKEND_URL") {
         let base = base.trim_end_matches('/').to_string();
         let tok = std::env::var("FOG_API_TOKEN").ok();
-        let dummy = Command::new("true").spawn()?;
-        return Ok((BackendProcess { child: dummy }, base, tok));
+        return Ok((BackendProcess { child: None }, base, tok));
     }
 
     let repo = repo_root_dir();
-    let venv_py = repo.join(".venv/bin/python");
+    #[cfg(windows)]
+    let (venv_py, fallback_py) = (repo.join(".venv/Scripts/python.exe"), "python");
+    #[cfg(not(windows))]
+    let (venv_py, fallback_py) = (repo.join(".venv/bin/python"), "python3");
     let python = if venv_py.is_file() {
         venv_py.to_string_lossy().to_string()
     } else {
-        "python3".to_string()
+        fallback_py.to_string()
     };
     let port = free_port();
     let base_url = format!("http://127.0.0.1:{port}");
@@ -143,8 +151,14 @@ pub fn start_local_backend() -> anyhow::Result<(BackendProcess, String, Option<S
             });
         }
     }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
     let child = cmd.spawn()?;
-    Ok((BackendProcess { child }, base_url, Some(token)))
+    Ok((BackendProcess { child: Some(child) }, base_url, Some(token)))
 }
 
 pub fn backend_log_path() -> PathBuf {
@@ -189,10 +203,22 @@ pub fn repo_root_dir() -> PathBuf {
 }
 
 fn dirs_data_dir() -> PathBuf {
-    std::env::var_os("XDG_DATA_HOME")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".local/share"))
-        .join("fog-rescue-desktop")
+    #[cfg(windows)]
+    {
+        std::env::var_os("LOCALAPPDATA")
+            .or_else(|| std::env::var_os("APPDATA"))
+            .or_else(|| std::env::var_os("USERPROFILE"))
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from("."))
+            .join("fog-rescue-desktop")
+    }
+    #[cfg(not(windows))]
+    {
+        std::env::var_os("XDG_DATA_HOME")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".local/share"))
+            .join("fog-rescue-desktop")
+    }
 }
 
 #[derive(Clone)]

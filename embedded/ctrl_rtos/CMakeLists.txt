@@ -12,16 +12,35 @@ add_library(ctrl_core STATIC
     src/core/ctrl_core.c
 )
 target_include_directories(ctrl_core PUBLIC include)
-target_compile_options(ctrl_core PRIVATE -Wall -Wextra -Werror)
+if(MSVC)
+    target_compile_definitions(ctrl_core PRIVATE _CRT_SECURE_NO_WARNINGS)
+    target_compile_options(ctrl_core PRIVATE /W4)
+else()
+    target_compile_options(ctrl_core PRIVATE -Wall -Wextra -Werror)
+endif()
 
 if(TARGET_PORT STREQUAL "SIM")
-    add_executable(ctrl_rtos_sim
-        src/main.c
-        ports/osal_posix.c
-        ports/bsp_sim_udp.c
-    )
-    target_link_libraries(ctrl_rtos_sim PRIVATE ctrl_core pthread m)
-    target_compile_options(ctrl_rtos_sim PRIVATE -Wall -Wextra -Werror)
+    if(WIN32)
+        add_executable(ctrl_rtos_sim
+            src/main.c
+            ports/osal_win32.c
+            ports/bsp_sim_udp_win32.c
+        )
+        target_link_libraries(ctrl_rtos_sim PRIVATE ctrl_core ws2_32)
+    else()
+        add_executable(ctrl_rtos_sim
+            src/main.c
+            ports/osal_posix.c
+            ports/bsp_sim_udp.c
+        )
+        target_link_libraries(ctrl_rtos_sim PRIVATE ctrl_core pthread m)
+    endif()
+    if(MSVC)
+        target_compile_definitions(ctrl_rtos_sim PRIVATE _CRT_SECURE_NO_WARNINGS)
+        target_compile_options(ctrl_rtos_sim PRIVATE /W4)
+    else()
+        target_compile_options(ctrl_rtos_sim PRIVATE -Wall -Wextra -Werror)
+    endif()
 elseif(TARGET_PORT STREQUAL "MCU")
     set(MCU_OSAL "BAREMETAL" CACHE STRING "MCU OSAL: BAREMETAL or FREERTOS")
     set_property(CACHE MCU_OSAL PROPERTY STRINGS BAREMETAL FREERTOS)

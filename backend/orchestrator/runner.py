@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import os
 import socket
+import subprocess
 import time
 import uuid
 from dataclasses import dataclass, field
@@ -33,14 +34,17 @@ class ManagedProcess:
     async def start(self) -> None:
         full_env = os.environ.copy()
         full_env.update(self.env)
-        self.proc = await asyncio.create_subprocess_exec(
-            *self.argv,
-            cwd=str(self.cwd),
-            env=full_env,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.STDOUT,
-            start_new_session=True,
-        )
+        kwargs: dict[str, object] = {
+            "cwd": str(self.cwd),
+            "env": full_env,
+            "stdout": asyncio.subprocess.PIPE,
+            "stderr": asyncio.subprocess.STDOUT,
+        }
+        if os.name == "nt":
+            kwargs["creationflags"] = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0x00000200)
+        else:
+            kwargs["start_new_session"] = True
+        self.proc = await asyncio.create_subprocess_exec(*self.argv, **kwargs)  # type: ignore[arg-type]
         self.logs.add(f"[{self.name}] $ {' '.join(self.argv)}")
         self.reader = asyncio.create_task(self._pump())
 

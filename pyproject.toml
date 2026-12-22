@@ -1,6 +1,6 @@
 [project]
 name = "fog-rescue-sim"
-version = "0.1.0"
+version = "0.1.1"
 description = "第 22 届智能车「雾境驰援」3D 双视角仿真与算法验证工程（Rust 原生工作台 + Python 仿真后端）"
 readme = "README.md"
 requires-python = ">=3.12"

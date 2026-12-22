@@ -87,11 +87,24 @@ impl Default for UiPrefs {
 
 impl UiPrefs {
     pub fn default_path() -> PathBuf {
-        std::env::var_os("XDG_DATA_HOME")
-            .map(PathBuf::from)
-            .unwrap_or_else(|| PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".local/share"))
-            .join("fog-rescue-desktop")
-            .join("ui_state.json")
+        #[cfg(windows)]
+        {
+            std::env::var_os("LOCALAPPDATA")
+                .or_else(|| std::env::var_os("APPDATA"))
+                .or_else(|| std::env::var_os("USERPROFILE"))
+                .map(PathBuf::from)
+                .unwrap_or_else(|| PathBuf::from("."))
+                .join("fog-rescue-desktop")
+                .join("ui_state.json")
+        }
+        #[cfg(not(windows))]
+        {
+            std::env::var_os("XDG_DATA_HOME")
+                .map(PathBuf::from)
+                .unwrap_or_else(|| PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".local/share"))
+                .join("fog-rescue-desktop")
+                .join("ui_state.json")
+        }
     }
 
     pub fn load_from(path: &Path) -> Self {

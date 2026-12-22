@@ -80,7 +80,7 @@ impl Atlas {
         register("hint:2", 512, 256, 256, 256);
         register("hint:3", 768, 256, 256, 256);
 
-        let font = font_bytes.and_then(|bytes| FontVec::try_from_vec(bytes.to_vec()).ok());
+        let font = font_bytes.and_then(|bytes| FontVec::try_from_vec_and_index(bytes.to_vec(), 0).ok());
 
         let defaults = ["1", "4", "2", "3"];
         for (slot, key) in ["bay:slot0", "bay:slot1", "bay:slot2", "bay:slot3"].iter().enumerate() {

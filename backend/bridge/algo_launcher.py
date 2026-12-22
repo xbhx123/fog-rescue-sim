@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 import math
+import os
 import socket
 import subprocess
 import threading
@@ -27,6 +28,19 @@ if TYPE_CHECKING:
 
 ROOT_DIR = Path(__file__).resolve().parent.parent.parent
 CTRL_BIN = ROOT_DIR / "embedded" / "ctrl_rtos" / "build" / "ctrl_rtos_sim"
+
+
+def _find_ctrl_bin() -> Path | None:
+    build_dir = ROOT_DIR / "embedded" / "ctrl_rtos" / "build"
+    candidates = (
+        build_dir / "ctrl_rtos_sim.exe",
+        build_dir / "Release" / "ctrl_rtos_sim.exe",
+        build_dir / "ctrl_rtos_sim",
+    )
+    for cand in candidates:
+        if cand.is_file():
+            return cand
+    return None
 
 STAGE_LABELS_CN: dict[str, str] = {
     "APPROACH_CROSSWALK": "接近斑马线",
@@ -127,7 +141,8 @@ class ManagedDualNodeRunner:
     def start(self) -> None:
         if self.is_running:
             return
-        if not CTRL_BIN.exists():
+        ctrl_bin = _find_ctrl_bin()
+        if ctrl_bin is None:
             self.engine.algo_v1_status = f"{self.label} · 缺少 ctrl_rtos_sim 二进制"
             return
 
@@ -137,9 +152,15 @@ class ManagedDualNodeRunner:
             self._target_bay = str(self.engine.target_bay)
 
         self._tcp_port = _pick_free_tcp_port()
+        popen_kwargs: dict[str, Any] = {
+            "stdout": subprocess.DEVNULL,
+            "stderr": subprocess.DEVNULL,
+        }
+        if os.name == "nt":
+            popen_kwargs["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)
         self._proc = subprocess.Popen(
             [
-                str(CTRL_BIN),
+                str(ctrl_bin),
                 "--sim-host",
                 "127.0.0.1",
                 "--sim-port",
@@ -147,8 +168,7 @@ class ManagedDualNodeRunner:
                 "--link",
                 f"tcp://127.0.0.1:{self._tcp_port}",
             ],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
+            **popen_kwargs,
         )
         self._thread = threading.Thread(target=self._worker_loop, name="algo_v1_worker", daemon=True)
         self._thread.start()

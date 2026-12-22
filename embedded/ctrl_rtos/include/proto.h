@@ -22,14 +22,21 @@ extern "C" {
 #define CTRL_FLAG_ALGO_LINK_OK   (1U << 2)
 #define CTRL_FLAG_SIM_MODE       (1U << 3)
 
-typedef struct __attribute__((packed)) {
+#ifdef _MSC_VER
+#pragma pack(push, 1)
+#define CTRL_PACKED
+#else
+#define CTRL_PACKED __attribute__((packed))
+#endif
+
+typedef struct CTRL_PACKED {
     float target_v_mps;
     float target_steer_rad;
     uint16_t flags;
     uint16_t algo_fps_x10;
 } proto_cmd_t; /* 12 bytes */
 
-typedef struct __attribute__((packed)) {
+typedef struct CTRL_PACKED {
     uint32_t tick_ms;
     float wheel_v_mps;
     float steer_rad;
@@ -41,6 +48,10 @@ typedef struct __attribute__((packed)) {
     uint16_t ctrl_flags;
     uint16_t reserved;
 } proto_telem_t; /* 92 bytes */
+
+#ifdef _MSC_VER
+#pragma pack(pop)
+#endif
 
 typedef struct {
     uint8_t type;

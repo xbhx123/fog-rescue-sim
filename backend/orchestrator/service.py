@@ -198,8 +198,15 @@ class ProjectService:
             job = self.builds.get(job_id)
             if job is not None and job.status == "succeeded" and job.artifact:
                 return job.artifact
-        legacy = self.root_dir / "embedded" / "ctrl_rtos" / "build" / "ctrl_rtos_sim"
-        return str(legacy) if legacy.is_file() else None
+        build_dir = self.root_dir / "embedded" / "ctrl_rtos" / "build"
+        for cand in (
+            build_dir / "ctrl_rtos_sim.exe",
+            build_dir / "Release" / "ctrl_rtos_sim.exe",
+            build_dir / "ctrl_rtos_sim",
+        ):
+            if cand.is_file():
+                return str(cand)
+        return None
 
     # -------------------------------------------------------------------- run
     def is_active(self) -> bool:

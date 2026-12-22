@@ -26,6 +26,9 @@ def _digit_templates() -> dict[int, np.ndarray]:
     for path in (
         "/usr/share/fonts/adobe-source-han-sans/SourceHanSansCN-Regular.otf",
         "/usr/share/fonts/opentype/source-han-sans/SourceHanSansCN-Regular.otf",
+        "C:/Windows/Fonts/simhei.ttf",
+        "C:/Windows/Fonts/msyh.ttc",
+        "C:/Windows/Fonts/arial.ttf",
     ):
         try:
             font = ImageFont.truetype(path, 96)

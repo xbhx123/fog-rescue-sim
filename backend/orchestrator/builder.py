@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import os
 import signal
+import subprocess
 from collections import deque
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -45,6 +46,12 @@ class LogBuffer:
 def terminate_process_group(proc: asyncio.subprocess.Process) -> None:
     if proc.returncode is not None:
         return
+    if os.name == "nt":
+        try:
+            proc.terminate()
+        except ProcessLookupError:
+            pass
+        return
     try:
         os.killpg(os.getpgid(proc.pid), signal.SIGTERM)
     except (ProcessLookupError, PermissionError):
@@ -53,6 +60,12 @@ def terminate_process_group(proc: asyncio.subprocess.Process) -> None:
 
 def kill_process_group(proc: asyncio.subprocess.Process) -> None:
     if proc.returncode is not None:
+        return
+    if os.name == "nt":
+        try:
+            proc.kill()
+        except ProcessLookupError:
+            pass
         return
     try:
         os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
@@ -186,6 +199,8 @@ class BuildManager:
                 return
 
             build = ["cmake", "--build", str(job.build_dir)]
+            if os.name == "nt":
+                build += ["--config", spec.build_type]
             if spec.target:
                 build += ["--target", spec.target]
             build += ["-j"]
@@ -194,9 +209,13 @@ class BuildManager:
                 return
 
             if spec.artifact:
-                artifact = (job.build_dir / spec.artifact).resolve()
-                if not artifact.exists():
-                    self._finish(job, "failed", rc, f"构建完成但未找到产物: {artifact}")
+                candidates = [job.build_dir / spec.artifact]
+                if not spec.artifact.lower().endswith(".exe"):
+                    candidates.append(job.build_dir / f"{spec.artifact}.exe")
+                    candidates.append(job.build_dir / spec.build_type / f"{spec.artifact}.exe")
+                artifact = next((c.resolve() for c in candidates if c.exists()), None)
+                if artifact is None:
+                    self._finish(job, "failed", rc, f"构建完成但未找到产物: {(job.build_dir / spec.artifact).resolve()}")
                     return
                 job.artifact = str(artifact)
             job.logs.add("[build] 构建成功")
@@ -213,13 +232,16 @@ class BuildManager:
         job.command = argv
         job.logs.add("$ " + " ".join(argv))
         job.build_dir.mkdir(parents=True, exist_ok=True)
-        proc = await asyncio.create_subprocess_exec(
-            *argv,
-            cwd=str(job.source_dir),
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.STDOUT,
-            start_new_session=True,
-        )
+        kwargs: dict[str, object] = {
+            "cwd": str(job.source_dir),
+            "stdout": asyncio.subprocess.PIPE,
+            "stderr": asyncio.subprocess.STDOUT,
+        }
+        if os.name == "nt":
+            kwargs["creationflags"] = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0x00000200)
+        else:
+            kwargs["start_new_session"] = True
+        proc = await asyncio.create_subprocess_exec(*argv, **kwargs)  # type: ignore[arg-type]
         job._proc = proc
         reader = asyncio.create_task(_stream_lines(proc.stdout, job.logs))
         code = await proc.wait()
