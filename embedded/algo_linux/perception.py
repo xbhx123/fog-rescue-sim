@@ -4,12 +4,163 @@ from __future__ import annotations
 
 import io
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 from PIL import Image
 
+from embedded.algo_linux.hint_board import decode_hint_board
 from embedded.algo_linux.proto import TelemMsg
+
+
+
+_DIGIT_TEMPLATES: dict[int, np.ndarray] = {}
+
+
+def _digit_templates() -> dict[int, np.ndarray]:
+    if _DIGIT_TEMPLATES:
+        return _DIGIT_TEMPLATES
+    from PIL import ImageDraw, ImageFont
+
+    font = None
+    for path in (
+        "/usr/share/fonts/adobe-source-han-sans/SourceHanSansCN-Regular.otf",
+        "/usr/share/fonts/opentype/source-han-sans/SourceHanSansCN-Regular.otf",
+    ):
+        try:
+            font = ImageFont.truetype(path, 96)
+            break
+        except OSError:
+            continue
+    if font is None:
+        return _DIGIT_TEMPLATES
+    for digit in (1, 2, 3, 4):
+        im = Image.new("L", (128, 128), 255)
+        ImageDraw.Draw(im).text((64, 64), str(digit), fill=0, font=font, anchor="mm")
+        a = np.asarray(im, dtype=np.float32)
+        ys, xs = np.nonzero(a < 110)
+        if len(xs) == 0:
+            continue
+        crop = a[ys.min() : ys.max() + 1, xs.min() : xs.max() + 1]
+        tmpl = np.asarray(Image.fromarray(crop.astype(np.uint8)).resize((24, 24)), dtype=np.float32)
+        _DIGIT_TEMPLATES[digit] = (tmpl - tmpl.mean()) / (tmpl.std() + 1e-5)
+    return _DIGIT_TEMPLATES
+
+
+
+
+def _recognize_digit_from_red(full_img: Image.Image, fx: float, fy: float) -> tuple[int, float, float]:
+    """Recognize the clearest bay sign (red stripe + white board above it) near a cue.
+
+    The board layout is known from the scene atlas (red stripe spans x=14..114,
+    y=102..113 of the 128x128 face, digit centred near y=52).  We scan every red
+    stripe in the corridor band, reconstruct the board width from the stripe width,
+    crop only the face strictly above the stripe (never including red pixels in the
+    dark-glyph mask) and keep the strongest template score.  Widths are returned as
+    stripe width / frame width so the planner can gate on apparent sign distance.
+    """
+    arr = np.asarray(full_img, dtype=np.int16)
+    h, w, _ = arr.shape
+    r, g, b = arr[:, :, 0], arr[:, :, 1], arr[:, :, 2]
+    red = (r > 100) & (g < 105) & (b < 115) & ((r - g) > 40)
+    ry0, ry1 = int(h * 0.22), int(h * 0.60)
+    rx0, rx1 = int(w * 0.40), w
+    roi = red[ry0:ry1, rx0:rx1]
+    col_has = roi.any(axis=0)
+    runs: list[tuple[int, int]] = []
+    start = None
+    gap = 0
+    for i, has in enumerate(col_has.tolist()):
+        if has:
+            if start is None:
+                start = i
+            gap = 0
+        elif start is not None:
+            gap += 1
+            if gap > 3:
+                runs.append((start, i - gap))
+                start = None
+    if start is not None:
+        runs.append((start, len(col_has) - 1))
+    if not runs:
+        return 0, 0.0, 0.0
+    best_digit, best_score, best_width = 0, 0.0, 0.0
+    best_px_width = 0.0
+    # Among confidently readable signs prefer the nearest (largest) one so the corridor
+    # recognition stream follows physical sign order east -> west monotonically.
+    for a, c in runs:
+        if c - a < 4:
+            continue
+        sub = red[ry0:ry1, rx0 + a : rx0 + c + 1]
+        ys, xs = np.nonzero(sub)
+        if len(xs) < 12:
+            continue
+        stripe_w = float(c - a + 1)
+        if stripe_w < 5.0:
+            continue
+        y_top = ry0 + int(ys.min())
+        y_bot = ry0 + int(ys.max())
+        cx = rx0 + a + 0.5 * (c - a)
+        board_w = stripe_w / 0.781
+        digit_best, score_best = 0, 0.0
+        for top_m in (0.50, 0.53, 0.56, 0.58, 0.60, 0.62, 0.64):
+            for bot_m in (0.0, 0.02, 0.04):
+                for half_m in (0.32, 0.36, 0.40, 0.44):
+                    y0 = int(y_top - board_w * top_m)
+                    y1 = int(y_top - board_w * bot_m)
+                    x0 = int(cx - board_w * half_m)
+                    x1 = int(cx + board_w * half_m)
+                    if y0 < 0 or y1 > h or x0 < 0 or x1 > w or y1 - y0 < 8 or x1 - x0 < 6:
+                        continue
+                    # Reject crops whose upper area is not the bright sign face (sky/occlusion).
+                    patch = arr[max(0, y0) : min(h, y1), max(0, x0) : min(w, x1)]
+                    lum = patch.mean(axis=2)
+                    if float(np.median(lum)) < 105.0:
+                        continue
+                    digit, score = _match_digit(full_img, (x0, y0, x1, y1))
+                    if digit and score > score_best:
+                        digit_best, score_best = digit, score
+        if digit_best and score_best > 0.55:
+            if stripe_w > best_px_width + 0.5 or (
+                abs(stripe_w - best_px_width) <= 0.5 and score_best > best_score
+            ):
+                best_digit, best_score = digit_best, score_best
+                best_width = stripe_w / float(w)
+                best_px_width = stripe_w
+    return best_digit, best_width, best_score
+
+
+def _match_digit(full_img: Image.Image, box: tuple[int, int, int, int]) -> tuple[int, float]:
+    x0, y0, x1, y1 = box
+    if x1 - x0 < 6 or y1 - y0 < 8:
+        return 0, 0.0
+    a = np.asarray(full_img.crop(box).convert("L"), dtype=np.float32)
+    lo, hi = float(a.min()), float(a.max())
+    if hi - lo < 35:
+        return 0, 0.0
+    mask = a < (lo + 0.45 * (hi - lo))
+    if mask.mean() < 0.008 or mask.mean() > 0.75:
+        return 0, 0.0
+    ys, xs = np.nonzero(mask)
+    sub = np.where(mask[ys.min() : ys.max() + 1, xs.min() : xs.max() + 1], 0.0, 255.0).astype(np.uint8)
+    if sub.shape[1] < 3 or sub.shape[0] < 5:
+        return 0, 0.0
+    aspect = sub.shape[1] / float(sub.shape[0])
+    if aspect > 1.2 or aspect < 0.08:
+        return 0, 0.0
+    norm = np.asarray(Image.fromarray(sub).resize((24, 24)), dtype=np.float32)
+    norm = (norm - norm.mean()) / (norm.std() + 1e-5)
+    best_digit, best_score = 0, -1.0
+    for digit, tmpl in _digit_templates().items():
+        score = float(np.mean(norm * tmpl))
+        if score > best_score:
+            best_digit, best_score = digit, score
+    return best_digit, best_score
+
+
+def _recognize_digit(full_img: Image.Image, box: tuple[int, int, int, int]) -> int:
+    digit, score = _match_digit(full_img, box)
+    return digit if score > 0.35 else 0
 
 
 @dataclass(slots=True)
@@ -49,6 +200,14 @@ class PerceptionResult:
     near_right_open: bool = False
     left_open: bool = False
     red_sign_seen: bool = False
+    hint_detected: bool = False
+    hint_decoded: bool = False
+    hint_board_id: int = 0
+    hint_park_mode: str = "forward"
+    hint_steps: list = field(default_factory=list)
+    bay_digit: int = 0
+    bay_digit_score: float = 0.0
+    bay_sign_width: float = 0.0
     bay_sign_right: bool = False
     bay_sign_rx: float = 1.0
     detected_label: str | None = None
@@ -186,6 +345,7 @@ class VisionPerception(PerceptionBackend):
 
         try:
             img = Image.open(io.BytesIO(jpeg_frame)).convert("RGB")
+            full_img = img.resize((720, 540), Image.Resampling.BILINEAR).copy()
             img = img.resize((self.W, self.H), Image.Resampling.BILINEAR)
             arr = np.asarray(img, dtype=np.int16)
         except Exception:
@@ -202,8 +362,16 @@ class VisionPerception(PerceptionBackend):
 
         white_road = (r > 152) & (g > 158) & (b > 162) & (np.abs(r - b) < 34)
         blue_floor = (b > 130) & ((b - r) > 35)
-        orange_vest = (r > 140) & (g > 55) & (g < 165) & (b < 80)
-        bright_red = (r > 150) & (g < 75) & (b < 95)
+        orange_vest = (
+            (r > 102)
+            & (g > 36)
+            & (g < 165)
+            & (b < 75)
+            & ((r - b) > 58)
+            & ((g - b) > 10)
+            & (r * 10 > g * 16)
+        )
+        bright_red = (r > 110) & (g < 85) & (b < 95)
 
         # 1. Fog detection: milky desaturated brightness in upper-mid ROI + drop in blue floor
         mid_up = arr[int(self.H * 0.16):int(self.H * 0.56), :, :]
@@ -295,6 +463,9 @@ class VisionPerception(PerceptionBackend):
         red_sign_seen = float(red_roi.mean()) > 0.006
 
         # 7. Bay sign on upper-right (red stripe under white signboard)
+        bay_digit = 0
+        bay_digit_score = 0.0
+        bay_sign_width = 0.0
         br_y0, br_y1 = int(self.H * 0.30), int(self.H * 0.58)
         br_x0, br_x1 = int(self.W * 0.58), int(self.W * 0.99)
         red_right = bright_red[br_y0:br_y1, br_x0:br_x1]
@@ -311,6 +482,9 @@ class VisionPerception(PerceptionBackend):
             if white_road[up_y0:up_y1, up_x0:up_x1].mean() > 0.35:
                 bay_sign_right = True
                 bay_sign_rx = cx / self.W
+                bay_digit, bay_sign_width, bay_digit_score = _recognize_digit_from_red(
+                    full_img, bay_sign_rx * 720.0, 0.0
+                )
 
         label = None
         if in_fog:
@@ -322,6 +496,17 @@ class VisionPerception(PerceptionBackend):
         elif bay_sign_right:
             label = "bay_sign"
 
+        hint = decode_hint_board(jpeg_frame) if getattr(self, "scan_hint_board", False) else None
+        if hint is not None and hint.decoded:
+            hint_fields = {
+                "hint_detected": hint.detected,
+                "hint_decoded": hint.decoded,
+                "hint_board_id": hint.board_id,
+                "hint_park_mode": hint.park_mode,
+                "hint_steps": hint.steps,
+            }
+        else:
+            hint_fields = {"hint_detected": bool(hint and hint.detected)}
         return PerceptionResult(
             has_frame=True,
             frame_bytes=len(jpeg_frame),
@@ -358,7 +543,11 @@ class VisionPerception(PerceptionBackend):
             red_sign_seen=red_sign_seen,
             bay_sign_right=bay_sign_right,
             bay_sign_rx=round(bay_sign_rx, 3),
+            bay_digit=bay_digit,
+            bay_digit_score=round(bay_digit_score, 3),
+            bay_sign_width=round(bay_sign_width, 3),
             detected_label=label,
+            **hint_fields,
         )
 
 

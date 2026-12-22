@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 import time
 
-from embedded.algo_linux.hal_cam import SimCameraHAL
+from embedded.algo_linux.hal_cam import create_camera
 from embedded.algo_linux.hal_link import create_link
 from embedded.algo_linux.perception import BaselinePerception, VisionPerception
 from embedded.algo_linux.planner import AutonomousMissionPlanner, MissionPlanner
@@ -16,7 +16,13 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Linux+DL algo node for fog-rescue-sim dual-node SIL/HIL")
     parser.add_argument("--link", default="tcp://127.0.0.1:9100", help="tcp://host:port or serial:///dev/tty...")
     parser.add_argument("--sim-http", default="http://127.0.0.1:8765", help="fog-rescue-sim HTTP base URL")
+    parser.add_argument(
+        "--camera",
+        default="",
+        help="camera source: a-tcp://host:port for A-board camera, or an HTTP simulator base URL",
+    )
     parser.add_argument("--perception", choices=("vision", "baseline"), default="vision")
+    parser.add_argument("--vision-v2", action="store_true", help="Enable vision v2 randomized bay reading")
     parser.add_argument("--target-bay", choices=("1", "4", "2", "3"), default="4")
     parser.add_argument("--rate-hz", type=float, default=30.0)
     parser.add_argument("--duration-s", type=float, default=0.0, help="0 = run until Ctrl+C")
@@ -25,10 +31,10 @@ def main() -> None:
 
     link = create_link(args.link)
     link.connect()
-    cam = None if args.no_cam else SimCameraHAL(args.sim_http)
+    cam = None if args.no_cam else create_camera(args.camera or args.sim_http)
     perc_backend = VisionPerception() if args.perception == "vision" else BaselinePerception()
     planner = (
-        AutonomousMissionPlanner(target_bay=args.target_bay)
+        AutonomousMissionPlanner(target_bay=args.target_bay, vision_v2=args.vision_v2)
         if args.perception == "vision"
         else MissionPlanner()
     )
@@ -42,7 +48,7 @@ def main() -> None:
 
     print(
         f"[algo_linux] Connected to {args.link}, mode={args.perception}, target_bay={args.target_bay}, "
-        f"cam={'off' if cam is None else args.sim_http}, {args.rate_hz:.0f} Hz",
+        f"cam={'off' if cam is None else (args.camera or args.sim_http)}, {args.rate_hz:.0f} Hz",
         flush=True,
     )
     try:
@@ -61,6 +67,11 @@ def main() -> None:
                             planner.on_telem(t_msg)
 
             jpeg = cam.read_jpeg() if cam is not None else None
+            if hasattr(perc_backend, "scan_hint_board"):
+                st = getattr(planner, "state", "")
+                perc_backend.scan_hint_board = st == "OUTER_LOOP_POST_FOG" or (
+                    st in ("APPROACH_CROSSWALK", "OUTER_LOOP_PRE_FOG", "INNER_LOWER_AND_AB") and (seq % 3 == 0)
+                )
             perc = perc_backend.infer(jpeg, latest_telem)
             cmd = planner.compute(perc, latest_telem, dt_s=period_s, fps_x10=int(args.rate_hz * 10))
             link.write_all(encode_cmd(cmd, seq))

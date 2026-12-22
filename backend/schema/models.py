@@ -23,6 +23,17 @@ class CameraViewConfig(BaseModel):
     pitch_deg: float = Field(default=-1.0, ge=-20.0, le=15.0)
 
 
+class FogObstacleState(BaseModel):
+    id: str
+    label: str = ""
+    x_m: float
+    y_m: float
+    vx_mps: float = 0.0
+    vy_mps: float = 0.0
+    radius_m: float
+    height_m: float
+
+
 class VehicleStateFrame(BaseModel):
     step: int
     running: bool
@@ -48,6 +59,10 @@ class VehicleStateFrame(BaseModel):
     dwell_remaining_s: float
     fog_alpha: float
     fog_enabled: bool
+    fog_seed: int = 0
+    fog_obstacles: list[FogObstacleState] = Field(default_factory=list)
+    bay_seed: int = 0
+    bay_numbers: list[str] = Field(default_factory=list)
     obstacle_hit: bool = False
     min_obstacle_clearance_m: float = 9.99
     on_bumpy_road: bool = False
@@ -82,3 +97,13 @@ class VehicleStateFrame(BaseModel):
     surface_mu: float = 0.85
     friction_usage_pct: float = 0.0
     traction_limited: bool = False
+    # Authoritative referee telemetry
+    post_hit: bool = False
+    min_post_clearance_m: float = 9.99
+    wheels_off_road: int = 0
+    off_road_excursion_m: float = 0.0
+    park_obb_inside_pct: float = 0.0
+    park_heading_err_deg: float = 0.0
+    referee_verdict: str = "running"
+    referee_violations: int = 0
+    referee_warnings: int = 0

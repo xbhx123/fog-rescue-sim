@@ -1,10 +1,15 @@
-"""Camera HAL: swap seamlessly between fog-rescue-sim HTTP stream and real V4L2 camera."""
+"""Camera HAL for simulator HTTP, virtual/real A-board stream, and V4L2 camera."""
 
 from __future__ import annotations
 
 import http.client
+import socket
 import urllib.parse
 from abc import ABC, abstractmethod
+
+from embedded.algo_linux.camera_proto import (
+    CameraFrameParser,
+)
 
 
 class CameraHAL(ABC):
@@ -58,6 +63,52 @@ class SimCameraHAL(CameraHAL):
             self._conn = None
 
 
+class ABoardCameraHAL(CameraHAL):
+    """Reads the camera stream exposed by a real or virtual A-board."""
+
+    def __init__(self, host: str = "127.0.0.1", port: int = 9200, timeout_s: float = 0.25) -> None:
+        self.host = host
+        self.port = port
+        self.timeout_s = timeout_s
+        self._sock: socket.socket | None = None
+        self._parser = CameraFrameParser()
+        self._pending: list[bytes] = []
+
+    def connect(self) -> None:
+        if self._sock is not None:
+            return
+        sock = socket.create_connection((self.host, self.port), timeout=3.0)
+        sock.settimeout(self.timeout_s)
+        self._sock = sock
+
+    def read_jpeg(self) -> bytes | None:
+        if self._sock is None:
+            return None
+        if self._pending:
+            return self._pending.pop(0)
+        try:
+            data = self._sock.recv(256 * 1024)
+            if not data:
+                self.close()
+                return None
+            frames = self._parser.feed(data)
+            if frames:
+                self._pending.extend(frame[2] for frame in frames[1:])
+                return frames[0][2]
+            return None
+        except (OSError, TimeoutError):
+            return None
+
+    def close(self) -> None:
+        if self._sock is not None:
+            try:
+                self._sock.close()
+            finally:
+                self._sock = None
+        self._parser = CameraFrameParser()
+        self._pending.clear()
+
+
 class V4L2CameraHAL(CameraHAL):
     """Template for real Linux camera (e.g. Loongson /dev/video0 via OpenCV or v4l2-ctl)."""
 
@@ -69,3 +120,13 @@ class V4L2CameraHAL(CameraHAL):
     def read_jpeg(self) -> bytes | None:
         # TODO on real car: open cv2.VideoCapture(self.device) (no MCU camera!) and encode/return frame.
         return None
+
+
+def create_camera(uri: str) -> CameraHAL:
+    """Create a camera HAL from ``a-tcp://host:port`` or an HTTP simulator base URL."""
+    if uri.startswith("a-tcp://"):
+        host, port_s = uri[len("a-tcp://"):].rsplit(":", 1)
+        camera = ABoardCameraHAL(host, int(port_s))
+        camera.connect()
+        return camera
+    return SimCameraHAL(uri)

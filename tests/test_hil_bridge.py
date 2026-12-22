@@ -355,6 +355,32 @@ def test_autonomous_planner_state_transitions() -> None:
     assert d["3"] < d["2"] < d["4"] < d["1"]
 
 
+def test_autonomous_planner_yield_clears_for_left_edge_pedestrian() -> None:
+    """Regression: a pedestrian at the left crosswalk end (cx~0.19) must clear YIELD."""
+    pl = AutonomousMissionPlanner(target_bay="4")
+    pl.state = "YIELD_PEDESTRIAN"
+    telem = TelemMsg(
+        tick_ms=0,
+        wheel_v_mps=0.0,
+        steer_rad=0.0,
+        yaw_rate_rad_s=0.0,
+        pitch_deg=0.0,
+        roll_deg=0.0,
+        accel_z_g=1.0,
+        tof_ranges_m=[1.2] * 15,
+        ctrl_flags=0,
+    )
+    # Pedestrian has crossed to the left edge: still orange-detected at cx=0.19, but not blocking.
+    left_edge = PerceptionResult(True, 1000, 1.2, 1.2, 1.2, 1.2, ped_detected=True, ped_cx=0.19, lane_valid=True)
+    for step in range(1, 9):
+        cmd = pl.compute(left_edge, telem, dt_s=0.06)
+    assert pl.state == "OUTER_LOOP_PRE_FOG"
+    assert cmd.target_v_mps > 0.2
+    # The same left-edge detection must not re-trigger YIELD on the next frame.
+    pl.compute(left_edge, telem, dt_s=0.06)
+    assert pl.state == "OUTER_LOOP_PRE_FOG"
+
+
 def test_vision_perception_continuity_and_curvature() -> None:
     import numpy as np
 
@@ -430,3 +456,99 @@ def test_managed_algo_v1_runner_lifecycle() -> None:
             transport.close()
 
     asyncio.run(run_managed())
+
+
+def test_vision_perception_shaded_pedestrian_and_rejects_yellow_red() -> None:
+    import numpy as np
+
+    vp = VisionPerception()
+    telem = TelemMsg(
+        tick_ms=100,
+        wheel_v_mps=0.2,
+        steer_rad=0.0,
+        yaw_rate_rad_s=0.0,
+        pitch_deg=0.0,
+        roll_deg=0.0,
+        accel_z_g=1.0,
+        tof_ranges_m=[1.2] * 15,
+        ctrl_flags=0,
+    )
+    # Real upgraded wgpu shaded vest RGB ~(126, 51, 24)
+    img_ped = np.full((135, 180, 3), (23, 30, 38), dtype=np.uint8)
+    img_ped[45:80, 100:122] = (126, 51, 24)
+    p_ped = vp.infer(_make_jpeg(img_ped), telem)
+    assert p_ped.ped_detected is True
+    assert p_ped.ped_cx > 0.55
+
+    # Yellow warning border/sign ~(234, 179, 8) must NOT trigger pedestrian
+    img_yellow = np.full((135, 180, 3), (23, 30, 38), dtype=np.uint8)
+    img_yellow[45:80, 70:110] = (234, 179, 8)
+    p_y = vp.infer(_make_jpeg(img_yellow), telem)
+    assert p_y.ped_detected is False
+
+    # Bright red sign ~(225, 29, 72) must NOT trigger pedestrian
+    img_red = np.full((135, 180, 3), (23, 30, 38), dtype=np.uint8)
+    img_red[45:80, 70:110] = (225, 29, 72)
+    p_r = vp.infer(_make_jpeg(img_red), telem)
+    assert p_r.ped_detected is False
+
+
+def test_vision_v2_reverse_parking_arc_to_straight_rev_and_runner_switch() -> None:
+    from fastapi.testclient import TestClient
+
+    from backend.bridge.server import app, sim_state
+
+    # Verify reverse parking transitions arc -> straight_rev -> PARKED_DWELL
+    pl = AutonomousMissionPlanner(target_bay="4", vision_v2=True)
+    pl.park_mode = "reverse"
+    pl.state = "TURN_INTO_BAY"
+    pl._turn_bay_phase = "arc"
+    pl.yaw_deg = -270.0
+    pl.dist_m = 10.0
+    perc = PerceptionResult(True, 1000, 1.2, 1.2, 1.2, 1.2)
+    telem = TelemMsg(
+        tick_ms=0,
+        wheel_v_mps=-0.20,
+        steer_rad=0.0,
+        yaw_rate_rad_s=-1.0,
+        pitch_deg=0.0,
+        roll_deg=0.0,
+        accel_z_g=1.0,
+        tof_ranges_m=[1.2] * 15,
+        ctrl_flags=0,
+    )
+    cmd = pl.compute(perc, telem, dt_s=0.02)
+    assert cmd.target_v_mps < 0.0 and cmd.target_steer_rad > 0.0
+    pl.yaw_deg = -358.0
+    pl.compute(perc, telem, dt_s=0.02)
+    assert pl._turn_bay_phase == "straight_rev"
+    cmd_sr = pl.compute(perc, telem, dt_s=0.02)
+    assert cmd_sr.target_v_mps < 0.0
+    # Verify reverse steering sign: yaw too positive (-355 vs -360 -> err=-5) -> positive steer
+    pl.yaw_deg = -355.0
+    cmd_corr = pl.compute(perc, telem, dt_s=0.02)
+    assert cmd_corr.target_steer_rad > 0.0
+    pl.dist_m += 0.15
+    pl.compute(perc, telem, dt_s=0.02)
+    assert pl.state == "PARKED_DWELL"
+
+    # Verify /api/vision/debug endpoint + sync_algo_runner replaces runner when agent_id changes
+    with TestClient(app) as client:
+        rv = client.get("/api/vision/debug")
+        assert rv.status_code == 200
+        assert "active" in rv.json()
+
+        prev_agent = sim_state.engine.agent_id
+        try:
+            sim_state.engine.select_agent("algo_v1_vision")
+            sim_state.sync_algo_runner()
+            r1 = sim_state.algo_runner
+            assert r1 is not None and r1.agent_id == "algo_v1_vision"
+            sim_state.engine.select_agent("algo_v2_vision")
+            sim_state.sync_algo_runner()
+            r2 = sim_state.algo_runner
+            assert r2 is not None and r2.agent_id == "algo_v2_vision"
+            assert r2 is not r1
+        finally:
+            sim_state.engine.select_agent(prev_agent)
+            sim_state.sync_algo_runner()

@@ -7,3 +7,5 @@ frontend/dist/
 embedded/ctrl_rtos/build/
 *.log
 .DS_Store
+.cache/
+desktop/target/

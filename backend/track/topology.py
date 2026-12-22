@@ -162,7 +162,7 @@ class TrackSampler:
                 radii=road["corner_radii_m"],
                 half_width=hw,
                 closed=(road["kind"] == "rounded_loop"),
-                step_m=0.02,
+                step_m=0.012,
             )
             roads_out.append(
                 {

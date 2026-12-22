@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import math
+import os
+import random
+import secrets
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any, Literal
@@ -16,8 +19,9 @@ from backend.bridge.hil_bridge import (
     SENSOR_FLAG_PED_HIT,
 )
 from backend.core.vehicle import AckermannVehicle, VehicleParams
+from backend.referee import RefereeEngine
 from backend.schema.coords import arena2d_to_yup3d
-from backend.schema.models import ManualInput, VehicleStateFrame
+from backend.schema.models import FogObstacleState, ManualInput, VehicleStateFrame
 from backend.track import load_and_build_track
 
 
@@ -60,7 +64,35 @@ class SimulationEngine:
         self.vehicle = AckermannVehicle(
             x=0.24, y=1.80, yaw=0.5 * math.pi, params=self.vehicle_params
         )
+        self._base_bay_labels = [str(b["label"]) for b in self.track.get("parking_bays", [])]
+        self.bay_numbers = list(self._base_bay_labels)
+        self.bay_seed = 0
+        self.fog_seed = 0
+        self.fog_obs_static_override: bool | None = None
+        self.fog_seed_override: int | None = None
+        self.bay_seed_override: int | None = None
+        self.fog_obstacle_bounds: list[dict[str, float]] = []
+        self.fog_obstacles_live: list[dict[str, Any]] = []
+        self._task_provider: Any = None
+        self.auto_pause_on_violation: bool = False
+        self.last_auto_pause_reason: str | None = None
+        self.referee = RefereeEngine(self.track, self.vehicle_params)
         self.reset()
+
+    def set_task_provider(self, provider: Any) -> None:
+        """Register callback returning TaskService.current() for authoritative referee checks."""
+        self._task_provider = provider
+
+    def sync_referee_task(self, task_current: dict[str, Any] | None) -> None:
+        """Refresh referee task mirror immediately after TaskService ticks on the latest frame."""
+        self.referee.sync_task_state(task_current, self.last_frame)
+        self.last_frame = self.last_frame.model_copy(
+            update={
+                "referee_verdict": self.referee.verdict,
+                "referee_violations": self.referee.violation_count,
+                "referee_warnings": self.referee.warning_count,
+            }
+        )
 
     def get_physics_config(self) -> dict[str, Any]:
         """Return active 4-wheel Ackermann + dual rear BLDC params and derived specs."""
@@ -91,10 +123,52 @@ class SimulationEngine:
                     continue
                 setattr(self.vehicle_params, key, value)
         self.vehicle.params = self.vehicle_params
+        self.referee.vehicle_params = self.vehicle_params
         self.demo_agent.wheelbase_m = self.vehicle_params.wheelbase_m
         self.manual_agent.max_steer_rad = math.radians(self.vehicle_params.max_steer_deg)
         self.last_frame = self._build_frame()
         return self.get_physics_config()
+
+    def reset_physics_params(self) -> dict[str, Any]:
+        """Restore VehicleParams to defaults and synchronize vehicle/agents."""
+        self.vehicle_params = VehicleParams()
+        self.vehicle.params = self.vehicle_params
+        self.referee.vehicle_params = self.vehicle_params
+        self.demo_agent.wheelbase_m = self.vehicle_params.wheelbase_m
+        self.manual_agent.max_steer_rad = math.radians(self.vehicle_params.max_steer_deg)
+        self.last_frame = self._build_frame()
+        return self.get_physics_config()
+
+    def get_scenario_config(self) -> dict[str, Any]:
+        static_flag = (
+            self.fog_obs_static_override
+            if self.fog_obs_static_override is not None
+            else (os.environ.get("FOG_OBS_STATIC", "0") == "1")
+        )
+        return {
+            "fog_seed": self.fog_seed,
+            "bay_seed": self.bay_seed,
+            "fog_seed_lock": self.fog_seed_override,
+            "bay_seed_lock": self.bay_seed_override,
+            "fog_obs_static": static_flag,
+        }
+
+    def update_scenario_config(
+        self,
+        *,
+        fog_seed_lock: int | None = None,
+        update_fog_seed_lock: bool = False,
+        bay_seed_lock: int | None = None,
+        update_bay_seed_lock: bool = False,
+        fog_obs_static: bool | None = None,
+    ) -> dict[str, Any]:
+        if update_fog_seed_lock:
+            self.fog_seed_override = int(fog_seed_lock) if fog_seed_lock is not None else None
+        if update_bay_seed_lock:
+            self.bay_seed_override = int(bay_seed_lock) if bay_seed_lock is not None else None
+        if fog_obs_static is not None:
+            self.fog_obs_static_override = bool(fog_obs_static)
+        return self.get_scenario_config()
 
     def reload_track(self) -> None:
         self.track, self.validation = load_and_build_track(self.track_path)
@@ -102,6 +176,7 @@ class SimulationEngine:
         self.arena_h = float(self.track["arena"]["inner_height_m"])
         self.spawn_map = {sp["id"]: sp for sp in self.track.get("spawn_points", [])}
         self.demo_route = self.demo_agent.build_route(self.track, self.target_bay)
+        self.referee.refresh_track(self.track)
 
     def select_agent(self, agent_id: str) -> VehicleStateFrame:
         create_agent(agent_id)  # validate existence in registry
@@ -177,6 +252,12 @@ class SimulationEngine:
         self.vehicle = AckermannVehicle(
             x=x0, y=y0, yaw=yaw0, v=init_v, steer=0.0, params=self.vehicle_params
         )
+        self._init_bay_labels()
+        self._init_fog_obstacles()
+        self.last_auto_pause_reason = None
+        task_info = self._task_provider() if self._task_provider is not None else None
+        self.referee.refresh_track(self.track)
+        self.referee.reset(self.active_spawn_id, self.agent_id, self.target_bay, self.vehicle_params, task_info=task_info)
         self.last_frame = self._build_frame()
         return self.last_frame
 
@@ -274,13 +355,100 @@ class SimulationEngine:
                     self.dwell_status = "completed"
                 else:
                     self.dwell_status = "counting"
-        elif not in_parking_bay:
+        elif self.dwell_status != "completed":
             self.dwell_elapsed_s = 0.0
             self.dwell_status = "none"
 
+    def _init_bay_labels(self) -> None:
+        """Vision v2: shuffle the numbers printed on the four physical parking bays each round."""
+        bays = self.track.get("parking_bays", [])
+        if self.agent_id == "algo_v2_vision":
+            if self.bay_seed_override is not None:
+                self.bay_seed = int(self.bay_seed_override)
+            else:
+                env_seed = os.environ.get("FOG_BAY_SEED", "").strip()
+                self.bay_seed = int(env_seed) if env_seed.isdigit() else secrets.randbits(31)
+            rng = random.Random(self.bay_seed)
+            labels = list(self._base_bay_labels)
+            rng.shuffle(labels)
+        else:
+            self.bay_seed = 0
+            labels = list(self._base_bay_labels)
+        for bay, label in zip(bays, labels):
+            bay["label"] = label
+        self.bay_numbers = labels
+
+    def _init_fog_obstacles(self) -> None:
+        """Each reset gives the fog cylinders a new seeded walk inside the fog straight.
+
+        The demo autopilot keeps the static reference positions (its offline route is tuned
+        for them); vision/manual/external agents get randomized, continuously moving cylinders.
+        Set FOG_OBS_STATIC=1 (or scenario API override) to freeze them for every agent.
+        """
+        defs = self.track.get("fog_obstacles", [])
+        static_flag = (
+            self.fog_obs_static_override
+            if self.fog_obs_static_override is not None
+            else (os.environ.get("FOG_OBS_STATIC", "0") == "1")
+        )
+        moving = self.agent_id != "demo_autopilot" and not static_flag
+        if self.fog_seed_override is not None:
+            self.fog_seed = int(self.fog_seed_override)
+        else:
+            env_seed = os.environ.get("FOG_OBS_SEED", "").strip()
+            self.fog_seed = int(env_seed) if env_seed.isdigit() else secrets.randbits(31)
+        rng = random.Random(self.fog_seed)
+        self.fog_obstacles_live = []
+        self.fog_obstacle_bounds = []
+        for obs in defs:
+            bx, by = float(obs["x_m"]), float(obs["y_m"])
+            ax, ay = 0.085, 0.035
+            x0, x1 = max(0.98, bx - ax), min(2.12, bx + ax)
+            y0, y1 = max(2.06, by - ay), min(2.35, by + ay)
+            if moving:
+                x, y = rng.uniform(x0, x1), rng.uniform(y0, y1)
+                ang = rng.uniform(0.0, 2.0 * math.pi)
+                speed = rng.uniform(0.035, 0.075)
+                vx, vy = speed * math.cos(ang), speed * math.sin(ang)
+            else:
+                x, y, vx, vy = bx, by, 0.0, 0.0
+            self.fog_obstacles_live.append(
+                {
+                    "id": str(obs.get("id", "fog_obs")),
+                    "label": str(obs.get("label", "")),
+                    "x_m": x,
+                    "y_m": y,
+                    "vx_mps": vx,
+                    "vy_mps": vy,
+                    "radius_m": float(obs["radius_m"]),
+                    "height_m": float(obs["height_m"]),
+                }
+            )
+            self.fog_obstacle_bounds.append({"x0": x0, "x1": x1, "y0": y0, "y1": y1})
+
+    def _update_fog_obstacles(self) -> None:
+        dt = self.dt_s
+        for obs, b in zip(self.fog_obstacles_live, self.fog_obstacle_bounds):
+            x, y = obs["x_m"] + obs["vx_mps"] * dt, obs["y_m"] + obs["vy_mps"] * dt
+            lo_x, hi_x = b["x0"] + obs["radius_m"], b["x1"] - obs["radius_m"]
+            lo_y, hi_y = b["y0"] + obs["radius_m"], b["y1"] - obs["radius_m"]
+            if lo_x >= hi_x:
+                lo_x = hi_x = 0.5 * (b["x0"] + b["x1"])
+            if lo_y >= hi_y:
+                lo_y = hi_y = 0.5 * (b["y0"] + b["y1"])
+            if x < lo_x:
+                x, obs["vx_mps"] = lo_x, abs(obs["vx_mps"])
+            elif x > hi_x:
+                x, obs["vx_mps"] = hi_x, -abs(obs["vx_mps"])
+            if y < lo_y:
+                y, obs["vy_mps"] = lo_y, abs(obs["vy_mps"])
+            elif y > hi_y:
+                y, obs["vy_mps"] = hi_y, -abs(obs["vy_mps"])
+            obs["x_m"], obs["y_m"] = x, y
+
     def _check_obstacles_and_bumps(self) -> tuple[bool, float, bool, float, float, float]:
         min_clearance = 9.99
-        for obs in self.track.get("fog_obstacles", []):
+        for obs in self.fog_obstacles_live:
             clr = self.vehicle.clearance_to_circle(
                 float(obs["x_m"]), float(obs["y_m"]), float(obs["radius_m"])
             )
@@ -345,7 +513,7 @@ class SimulationEngine:
 
         targets: list[tuple[float, float, float]] = [
             (float(obs["x_m"]), float(obs["y_m"]), float(obs["radius_m"]))
-            for obs in self.track.get("fog_obstacles", [])
+            for obs in self.fog_obstacles_live
         ]
         if self.track.get("pedestrians"):
             targets.append((self.ped_x, self.ped_y, self.ped_radius))
@@ -416,6 +584,8 @@ class SimulationEngine:
         ped_hit = False
         if self.track.get("pedestrians"):
             ped_hit = self.vehicle.clearance_to_circle(self.ped_x, self.ped_y, self.ped_radius) < 0.0
+        post_hit, min_post_clearance, _ = self.referee.evaluate_static_posts(self.vehicle)
+        wheels_off_road, off_road_excursion_m, _ = self.referee.evaluate_track_keeping(self.vehicle)
         remaining = max(0.0, round(self.DWELL_TARGET_S - self.dwell_elapsed_s, 2))
         if self.dwell_status == "completed":
             remaining = 0.0
@@ -445,6 +615,10 @@ class SimulationEngine:
             dwell_remaining_s=remaining,
             fog_alpha=fog_alpha,
             fog_enabled=self.fog_enabled,
+            fog_seed=self.fog_seed,
+            fog_obstacles=[FogObstacleState(**obs) for obs in self.fog_obstacles_live],
+            bay_seed=self.bay_seed,
+            bay_numbers=list(self.bay_numbers),
             obstacle_hit=obstacle_hit,
             min_obstacle_clearance_m=min_clearance,
             on_bumpy_road=on_bumpy,
@@ -484,9 +658,19 @@ class SimulationEngine:
             surface_mu=round(self.vehicle.surface_mu, 3),
             friction_usage_pct=self.vehicle.friction_usage_pct,
             traction_limited=self.vehicle.traction_limited,
+            post_hit=post_hit,
+            min_post_clearance_m=min_post_clearance,
+            wheels_off_road=wheels_off_road,
+            off_road_excursion_m=off_road_excursion_m,
+            park_obb_inside_pct=float(self.referee.parking.get("obb_inside_pct", 0.0)),
+            park_heading_err_deg=float(self.referee.parking.get("heading_error_deg", 0.0)),
+            referee_verdict=self.referee.verdict,
+            referee_violations=self.referee.violation_count,
+            referee_warnings=self.referee.warning_count,
         )
 
     def step(self) -> VehicleStateFrame:
+        self._update_fog_obstacles()
         parked_flag = False
         if self.agent_id == "demo_autopilot":
             cmd, stage, pct, parked_flag = self.demo_agent.evaluate(
@@ -502,10 +686,10 @@ class SimulationEngine:
             ):
                 cmd = cmd.model_copy(update={"target_v_mps": 0.0})
                 self.demo_stage = "⓪ 斑马线礼让行人 (V01 01:26)"
-        elif self.agent_id in ("external_hil", "algo_v1_vision"):
+        elif self.agent_id in ("external_hil", "algo_v1_vision", "algo_v2_vision"):
             cmd = self.hil_agent.step(self.dt_s)
             self.demo_stage = (
-                self.algo_v1_status if self.agent_id == "algo_v1_vision" else "外部双端联调 (RTOS+Linux)"
+                self.algo_v1_status if self.agent_id in ("algo_v1_vision", "algo_v2_vision") else "外部双端联调 (RTOS+Linux)"
             )
         else:
             cmd = self.manual_agent.step(self.dt_s)
@@ -539,8 +723,28 @@ class SimulationEngine:
 
         road_id, _ = self._classify_location(self.vehicle.x, self.vehicle.y)
         self._update_dwell(road_id, parked_flag)
-        if self.dwell_status == "completed" and self.agent_id in ("demo_autopilot", "algo_v1_vision"):
+        if self.dwell_status == "completed" and self.agent_id in ("demo_autopilot", "algo_v1_vision", "algo_v2_vision"):
             self.running = False
 
         self.last_frame = self._build_frame()
+        task_cur = self._task_provider() if self._task_provider is not None else None
+        prev_viol = self.referee.violation_count
+        self.referee.tick(self.last_frame, self.vehicle, task_current=task_cur)
+        if self.auto_pause_on_violation and self.running and self.referee.violation_count > prev_viol:
+            self.running = False
+            latest_viol = next(
+                (ev for ev in reversed(self.referee.events) if ev.severity in ("violation", "critical")),
+                None,
+            )
+            self.last_auto_pause_reason = latest_viol.message if latest_viol else "检测到裁判违规"
+        self.last_frame = self.last_frame.model_copy(
+            update={
+                "running": self.running,
+                "park_obb_inside_pct": float(self.referee.parking.get("obb_inside_pct", 0.0)),
+                "park_heading_err_deg": float(self.referee.parking.get("heading_error_deg", 0.0)),
+                "referee_verdict": self.referee.verdict,
+                "referee_violations": self.referee.violation_count,
+                "referee_warnings": self.referee.warning_count,
+            }
+        )
         return self.last_frame

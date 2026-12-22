@@ -1,0 +1,27 @@
+[package]
+name = "fog-rescue-desktop"
+version = "0.1.0"
+edition = "2021"
+description = "Native egui + wgpu workbench for fog-rescue-sim"
+
+[dependencies]
+eframe = { version = "=0.31.1", default-features = false, features = ["wgpu", "x11", "wayland", "default_fonts"] }
+egui-wgpu = "=0.31.1"
+wgpu = "24.0"
+bytemuck = { version = "1.21", features = ["derive"] }
+glam = "0.29"
+image = { version = "0.25", default-features = false, features = ["jpeg"] }
+ab_glyph = "0.2"
+rfd = { version = "0.15", default-features = false, features = ["xdg-portal", "tokio"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "process", "net", "fs"] }
+tokio-tungstenite = "0.26"
+futures-util = "0.3"
+reqwest = { version = "0.12", default-features = false, features = ["json"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+uuid = { version = "1", features = ["v4"] }
+anyhow = "1"
+libc = "0.2"
+
+[profile.dev]
+opt-level = 1

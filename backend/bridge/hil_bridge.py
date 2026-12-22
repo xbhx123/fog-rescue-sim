@@ -9,6 +9,7 @@ from collections import deque
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
+    from backend.bridge.a_input_log import AInputRecorder
     from backend.core.engine import SimulationEngine
 
 HIL_MAGIC = 0x4652  # "FR" (Fog Rescue)
@@ -131,8 +132,15 @@ def unpack_actuator_pkt(data: bytes) -> dict[str, Any] | None:
 class HilUdpProtocol(asyncio.DatagramProtocol):
     """Non-blocking UDP server bridging fog-rescue-sim and external RTOS+C ctrl node."""
 
-    def __init__(self, engine: SimulationEngine) -> None:
+    def __init__(
+        self,
+        engine: SimulationEngine,
+        auto_start: bool = False,
+        recorder: AInputRecorder | None = None,
+    ) -> None:
         self.engine = engine
+        self.auto_start = auto_start
+        self.recorder = recorder
         self.transport: asyncio.DatagramTransport | None = None
         self.peer_addr: tuple[str, int] | None = None
         self.seq = 0
@@ -153,6 +161,10 @@ class HilUdpProtocol(asyncio.DatagramProtocol):
         self.rx_count += 1
         self.last_rx_ts = time.monotonic()
         self.last_ctrl_flags = pkt["ctrl_flags"]
+        if self.recorder is not None:
+            self.recorder.record_actuator(pkt)
+        if self.auto_start:
+            self.engine.running = True
         self.engine.set_hil_command(
             target_v_mps=pkt["target_v_mps"],
             target_steer_rad=pkt["target_steer_rad"],
@@ -165,7 +177,10 @@ class HilUdpProtocol(asyncio.DatagramProtocol):
         if self.transport is None:
             return
         self.seq = (self.seq + 1) & 0xFFFFFFFF
-        raw = pack_sensor_pkt(self.seq, self.engine.build_hil_sensor_dict())
+        sensors = self.engine.build_hil_sensor_dict()
+        if self.recorder is not None:
+            self.recorder.record_sensor(self.seq, sensors)
+        raw = pack_sensor_pkt(self.seq, sensors)
         self.transport.sendto(raw, addr)
 
     def broadcast_sensors(self) -> None:

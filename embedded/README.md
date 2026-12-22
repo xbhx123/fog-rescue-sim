@@ -6,7 +6,7 @@
 
 ```text
 algo_linux/ (Linux + Python/C++ + DL)
-  ├── hal_cam.py    : 仿真 HTTP/WS FPV  ↔  实车 V4L2/拍屏相机
+  ├── hal_cam.py    : 仿真 HTTP/虚拟A板相机 ↔ 实车 V4L2/拍屏相机
   ├── hal_link.py   : TCP 或 POSIX 串口/socat 虚拟串口（无 pyserial 依赖）
   ├── perception.py : Baseline / PyTorch / ONNX / NCNN 可插拔推理后端
   └── planner.py    : 零真值任务规划（仅用感知结果 + 控制端上报传感）
@@ -23,7 +23,8 @@ ctrl_rtos/ (纯 C11，核心零 #ifdef)
             ▼
 fog-rescue-sim (FastAPI + Three.js, external_hil 模式)
   ├── 向控制端输出物理传感：wheel_v, steer, IMU 抖动, 15 束 ToF（无真值位姿）
-  └── 向算法端推送 FPV 图像：/ws/fpv_out 与 /api/fpv/latest.jpg（支持可配延迟缓冲）
+  ├── 虚拟 A 板相机端口：TCP 127.0.0.1:9200（FRCA + JPEG + CRC16）
+  └── 兼容旧算法端 FPV 接口：/ws/fpv_out 与 /api/fpv/latest.jpg（支持可配延迟缓冲）
 ```
 
 ## 2. 编译 RTOS+C 控制节点（SIL）
@@ -32,6 +33,48 @@ fog-rescue-sim (FastAPI + Three.js, external_hil 模式)
 cmake -S embedded/ctrl_rtos -B embedded/ctrl_rtos/build -DTARGET_PORT=SIM
 cmake --build embedded/ctrl_rtos/build
 ```
+
+## 2.1 龙芯 2K0300 工具链适配
+
+工程提供了可配置的 LoongArch CMake toolchain：
+
+```text
+embedded/ctrl_rtos/cmake/loongson-2k0300.cmake
+```
+
+它支持 `loongarch64-linux-gnu-gcc` 和 `loongarch64-newlib-elf-gcc`
+两类工具链。使用实际 SDK 时指定工具链目录和前缀：
+
+```bash
+cmake -S embedded/ctrl_rtos -B /tmp/fog-rescue-2k0300 \
+  -DCMAKE_TOOLCHAIN_FILE=embedded/ctrl_rtos/cmake/loongson-2k0300.cmake \
+  -DLOONGARCH_TOOLCHAIN_ROOT=/opt/loongarch64-linux-gnu-gcc13.3 \
+  -DLOONGARCH_TRIPLE=loongarch64-linux-gnu \
+  -DTARGET_PORT=MCU \
+  -DMCU_OSAL=BAREMETAL
+cmake --build /tmp/fog-rescue-2k0300
+```
+
+当前 `MCU` target 默认生成 `libctrl_mcu_port.a` 和一个编译检查用的
+`ctrl_mcu_app` object target。它不会假设某个厂商 BSP、启动文件或链接脚本。
+接入 SDK 时可注入：
+
+```bash
+-DMCU_BSP_SOURCES="/path/to/bsp.c;/path/to/drivers.c" \
+-DMCU_EXTRA_INCLUDE_DIRS="/path/to/sdk/include;/path/to/freertos/include" \
+-DMCU_OSAL=FREERTOS
+```
+
+如果 SDK 已经提供启动文件和 linker script，再开启完整 ELF 链接：
+
+```bash
+-DMCU_BUILD_ELF=ON \
+-DMCU_STARTUP_SOURCES="/path/to/startup.S" \
+-DMCU_LINKER_SCRIPT=/path/to/board.ld
+```
+
+`LOONGARCH_ARCH_FLAGS` 可用于显式传入 SDK 要求的 `-march`/`-mabi`
+组合，避免工程替 SDK 擅自决定 ABI。
 
 ## 3. 本机一键三端联调（SIL）
 
@@ -42,8 +85,83 @@ cmake --build embedded/ctrl_rtos/build
    ```
 3. 启动 Linux 算法节点：
    ```bash
-   PYTHONPATH=. uv run python -m embedded.algo_linux.runner --link tcp://127.0.0.1:9100 --sim-http http://127.0.0.1:8765
-   ```
+    PYTHONPATH=. uv run python -m embedded.algo_linux.runner --link tcp://127.0.0.1:9100 --sim-http http://127.0.0.1:8765
+    ```
+
+    当 B 板程序通过 A 板相机接口取图时，使用：
+
+    ```bash
+    PYTHONPATH=. uv run python -m embedded.algo_linux.runner \
+      --link tcp://127.0.0.1:9100 \
+      --camera a-tcp://127.0.0.1:9200
+    ```
+
+    `9200` 是虚拟 A 板的相机流端口。前端上传的 FPV JPEG 会先进入仿真器的
+    虚拟 A 板相机端点，再由该端点转发给 B 板程序。
+
+### 无前端 B 板在环回放
+
+后端可以直接用录制视频作为虚拟 A 板摄像头输入，并在收到第一个 A 板执行器
+包后自动开始仿真：
+
+```bash
+FPV_REPLAY_PATH=recordings/fog_rescue_demo_bay4.mp4 \
+SIM_AUTOSTART=1 \
+A_INPUT_LOG_DIR=/tmp/fog-rescue-runs/run_001 \
+uv run uvicorn backend.bridge.server:app --port 8765
+```
+
+然后启动 A 板仿真控制节点和 B 板程序：
+
+```bash
+./embedded/ctrl_rtos/build/ctrl_rtos_sim \
+  --sim-host 127.0.0.1 --sim-port 9001 \
+  --link tcp://127.0.0.1:9100
+
+PYTHONPATH=. uv run python -m embedded.algo_linux.runner \
+  --link tcp://127.0.0.1:9100 \
+  --camera a-tcp://127.0.0.1:9200 \
+  --duration-s 30
+```
+
+默认回放滤镜针对当前 `fog_rescue_demo_bay4.mp4` 的 FPV 视口。
+其他视频可以通过 `FPV_REPLAY_FILTER` 指定 ffmpeg 视频滤镜。
+
+设置 `A_INPUT_LOG_DIR` 后，仿真器会记录送入 A/B 边界的数据：
+
+```text
+run_001/
+├── manifest.json
+├── events.ndjson
+└── camera/*.jpg
+```
+
+`events.ndjson` 包含传感器、执行器和摄像头事件，可作为后续 B 板版本
+交叉验证与回放工具的输入。
+
+### 将 A 板日志直接回放给 B 板
+
+```bash
+PYTHONPATH=. uv run python -m backend.bridge.replay_a \
+  --log /tmp/fog-rescue-runs/run_001 \
+  --link-port 9100 \
+  --camera-port 9200
+```
+
+然后启动待验证的 B 板程序：
+
+```bash
+PYTHONPATH=. uv run python -m embedded.algo_linux.runner \
+  --link tcp://127.0.0.1:9100 \
+  --camera a-tcp://127.0.0.1:9200 \
+  --duration-s 40
+```
+
+回放服务会将 B 板发出的指令保存到：
+
+```text
+/tmp/fog-rescue-runs/run_001/replay_commands.ndjson
+```
 
 ### 模拟真实串口通信（`socat` 虚拟 PTY）
 

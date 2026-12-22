@@ -59,3 +59,10 @@ class AlgoV1VisionAgent(ExternalHilAgent):
     agent_id = "algo_v1_vision"
     display_name = "视觉算法 v1 (RTOS+Linux)"
     description = "一键启动真实双端联调（C 控制节点 ctrl_rtos_sim + Python 零真值视觉/IMU/ToF 算法），直接通过浏览器 FPV 画面驱动。"
+
+
+@register_agent
+class AlgoV2VisionAgent(AlgoV1VisionAgent):
+    agent_id = "algo_v2_vision"
+    display_name = "视觉 v2 (数字识别 + 时序任务)"
+    description = "视觉 v2：在 v1 基础上支持提示板时序任务、侧车位停靠、正向/倒车入库与随机轮换车位数字识别。"
