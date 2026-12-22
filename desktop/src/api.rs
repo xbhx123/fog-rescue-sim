@@ -1,6 +1,6 @@
 //! Local backend lifecycle and typed async API/WebSocket tasks.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Sender;
@@ -92,10 +92,7 @@ pub fn start_local_backend() -> anyhow::Result<(BackendProcess, String, Option<S
         return Ok((BackendProcess { child: dummy }, base, tok));
     }
 
-    let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("."));
+    let repo = repo_root_dir();
     let venv_py = repo.join(".venv/bin/python");
     let python = if venv_py.is_file() {
         venv_py.to_string_lossy().to_string()
@@ -154,7 +151,37 @@ pub fn backend_log_path() -> PathBuf {
     dirs_data_dir().join("backend.log")
 }
 
+fn find_repo_root_from(start: &Path, max_levels: usize) -> Option<PathBuf> {
+    let mut dir = Some(start);
+    for _ in 0..max_levels {
+        let cur = dir?;
+        if cur.join("backend/bridge/server.py").is_file() {
+            return Some(cur.to_path_buf());
+        }
+        dir = cur.parent();
+    }
+    None
+}
+
 pub fn repo_root_dir() -> PathBuf {
+    if let Ok(raw) = std::env::var("FOG_REPO_ROOT") {
+        let p = PathBuf::from(raw);
+        if p.is_dir() {
+            return p;
+        }
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(parent) = exe.parent() {
+            if let Some(found) = find_repo_root_from(parent, 5) {
+                return found;
+            }
+        }
+    }
+    if let Ok(cwd) = std::env::current_dir() {
+        if let Some(found) = find_repo_root_from(&cwd, 5) {
+            return found;
+        }
+    }
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .parent()
         .map(PathBuf::from)
@@ -718,5 +745,20 @@ async fn fpv_ws_loop(base: String, _events: Sender<AppEvent>, mut rx: mpsc::Rece
                 conn = None;
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn repo_root_dir_contains_backend_server() {
+        let root = repo_root_dir();
+        assert!(
+            root.join("backend/bridge/server.py").is_file(),
+            "expected backend/bridge/server.py under {}",
+            root.display()
+        );
     }
 }

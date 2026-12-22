@@ -1,0 +1,146 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v0.1.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-linux-x86_64:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve release tag
+        id: meta
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ inputs.tag }}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "Building release for tag: ${TAG}"
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake pkg-config
+
+      - name: Install Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop
+
+      - name: Build Rust desktop workbench (release)
+        run: cargo build --release --manifest-path desktop/Cargo.toml --bin fog-rescue-desktop
+
+      - name: Run Rust unit tests
+        run: cargo test --manifest-path desktop/Cargo.toml
+
+      - name: Build C control node (Release)
+        run: |
+          cmake -S embedded/ctrl_rtos -B embedded/ctrl_rtos/build -DCMAKE_BUILD_TYPE=Release
+          cmake --build embedded/ctrl_rtos/build -j
+
+      - name: Package release artifacts
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          set -euo pipefail
+          BUNDLE_NAME="fog-rescue-sim-${TAG}-linux-x86_64"
+          BUNDLE_DIR="dist/${BUNDLE_NAME}"
+          rm -rf dist
+          mkdir -p "${BUNDLE_DIR}/embedded/ctrl_rtos/build"
+
+          install -m 0755 desktop/target/release/fog-rescue-desktop "${BUNDLE_DIR}/fog-rescue-desktop"
+          install -m 0755 embedded/ctrl_rtos/build/ctrl_rtos_sim "${BUNDLE_DIR}/embedded/ctrl_rtos/build/ctrl_rtos_sim"
+
+          cp -a backend "${BUNDLE_DIR}/backend"
+          cp -a embedded/algo_linux "${BUNDLE_DIR}/embedded/algo_linux"
+          cp -a scenes "${BUNDLE_DIR}/scenes"
+
+          # Copy ctrl_rtos source files without CMake build cache
+          tar -C embedded/ctrl_rtos --exclude='./build' -cf - . | tar -C "${BUNDLE_DIR}/embedded/ctrl_rtos" -xf -
+          find "${BUNDLE_DIR}" -type d -name '__pycache__' -exec rm -rf {} +
+          find "${BUNDLE_DIR}" -type f \( -name '*.pyc' -o -name '*.pyo' \) -delete
+
+          cp pyproject.toml README.md "${BUNDLE_DIR}/"
+          if [ -f uv.lock ]; then
+            cp uv.lock "${BUNDLE_DIR}/"
+          fi
+
+          cat > "${BUNDLE_DIR}/run.sh" <<'EOF'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          ROOT="$(cd "$(dirname "$0")" && pwd)"
+          cd "$ROOT"
+          if [ ! -d ".venv" ] && command -v uv >/dev/null 2>&1; then
+            echo "[fog-rescue-sim] 首次启动，正在使用 uv sync 初始化 Python 环境..."
+            uv sync
+          fi
+          export FOG_REPO_ROOT="$ROOT"
+          exec "$ROOT/fog-rescue-desktop" "$@"
+          EOF
+          chmod +x "${BUNDLE_DIR}/run.sh"
+
+          tar -C dist -czf "dist/${BUNDLE_NAME}.tar.gz" "${BUNDLE_NAME}"
+          rm -rf "${BUNDLE_DIR}"
+
+          install -m 0755 desktop/target/release/fog-rescue-desktop "dist/fog-rescue-desktop-${TAG}-linux-x86_64"
+          install -m 0755 embedded/ctrl_rtos/build/ctrl_rtos_sim "dist/ctrl_rtos_sim-${TAG}-linux-x86_64"
+
+          (cd dist && sha256sum * > SHA256SUMS.txt)
+          ls -lh dist/
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" dist/* --clobber
+          else
+            cat > release_notes.md <<EOF
+          ## 雾境驰援 · fog-rescue-sim ${TAG}
+
+          面向「**Linux 视觉算法端** ↔ **RTOS + 纯 C 控制端**」双节点架构的第 22 届智能车「雾境驰援」3D 双视角仿真工作台（Linux x86_64，\`ubuntu-22.04\` / \`glibc 2.35+\` 构建）。
+
+          ### 核心特性
+          - **原生 Rust 工作台**：\`eframe/egui\` + \`wgpu\` 4× MSAA 双视角渲染、\`2048×2048\` 阴影与 \`720×540\` FPV 实时回读，低内存占用、无浏览器后台降频。
+          - **Vision v2 闭环算法**：零真值输入，在 \`ctrl_slew\` 100Hz 真实动力学下通过严格裁判（\`13/13\` 标准测试通过，多场景 \`100.0%*\` 入库）。
+          - **权威裁判与 FRS-1 时序控制台**：8 项实时核验、斑马线礼让、动态雾障与立柱间隙检测、自定义二维码时序提示板。
+          - **双视角演示录屏**：支持通过 \`tools/record_demo_video.py\` 无头离屏录制 OpenCode 风格 1600×900 H.264 演示视频。
+
+          ### 发行包说明
+          - \`fog-rescue-sim-${TAG}-linux-x86_64.tar.gz\`：**推荐开箱即用完整包**（含 \`fog-rescue-desktop\`、\`ctrl_rtos_sim\`、\`backend/\`、\`embedded/\`、\`scenes/\` 与启动脚本 \`run.sh\`）。
+          - \`fog-rescue-desktop-${TAG}-linux-x86_64\`：独立 Rust 桌面端 Release 可执行文件。
+          - \`ctrl_rtos_sim-${TAG}-linux-x86_64\`：独立纯 C11 控制节点 Release 可执行文件。
+          - \`SHA256SUMS.txt\`：全部产物 SHA-256 校验和。
+
+          ### 快速运行（完整包）
+          \`\`\`bash
+          tar -xzf fog-rescue-sim-${TAG}-linux-x86_64.tar.gz
+          cd fog-rescue-sim-${TAG}-linux-x86_64
+          ./run.sh
+          \`\`\`
+          > 首次启动如未存在 \`.venv\`，\`run.sh\` 会自动调用 \`uv sync\` 初始化 Python 后端依赖（需本机安装 \`uv\` 或自行准备 Python 3.12+ 依赖环境）。
+          EOF
+            gh release create "${TAG}" dist/* \
+              --title "Fog Rescue Sim ${TAG}" \
+              --notes-file release_notes.md
+          fi
