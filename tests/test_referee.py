@@ -240,3 +240,25 @@ def test_referee_auto_pause_on_violation_and_task_sync() -> None:
     eng2.sync_referee_task(ts.current())
     rep = eng2.referee.report()
     assert any(i["id"] == "task_sequence" and i["status"] == "pass" for i in rep["checklist"])
+
+
+def test_engine_dwell_resets_when_moving_in_bay() -> None:
+    eng = SimulationEngine(TRACK_V1, dt_s=0.02, agent_id="algo_v2_vision", target_bay="4")
+    eng.reset()
+    # Stopped inside bay -> dwell counts up
+    eng.vehicle.v = 0.0
+    eng._update_dwell("bay_4", parked_flag=False)
+    assert eng.dwell_status == "counting"
+    assert eng.dwell_elapsed_s > 0.0
+
+    # Resuming motion inside bay -> dwell must reset so engine never outruns TaskLedger
+    eng.vehicle.v = 0.10
+    eng._update_dwell("bay_4", parked_flag=False)
+    assert eng.dwell_status == "none"
+    assert eng.dwell_elapsed_s == 0.0
+
+    # Once completed, moving does not erase completion
+    eng.dwell_status = "completed"
+    eng.dwell_elapsed_s = eng.DWELL_TARGET_S
+    eng._update_dwell("bay_4", parked_flag=False)
+    assert eng.dwell_status == "completed"

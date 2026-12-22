@@ -552,3 +552,78 @@ def test_vision_v2_reverse_parking_arc_to_straight_rev_and_runner_switch() -> No
         finally:
             sim_state.engine.select_agent(prev_agent)
             sim_state.sync_algo_runner()
+
+
+def test_vision_v2_sim_dt_presteer_and_pinhole_sign_anchor() -> None:
+    import math
+
+    # 1. Sim-time dt gating: unchanged tick_ms must not advance dwell timers once sim clock is active
+    pl = AutonomousMissionPlanner(target_bay="4", vision_v2=True)
+    pl.state = "YIELD_PEDESTRIAN"
+    perc_clear = PerceptionResult(True, 1000, 1.2, 1.2, 1.2, 1.2, ped_detected=False)
+    t0 = TelemMsg(0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, [1.2] * 15, 0)
+    t1 = TelemMsg(20, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, [1.2] * 15, 0)
+    pl.compute(perc_clear, t0, dt_s=0.05)
+    before = pl._yield_clear_s
+    pl.compute(perc_clear, t1, dt_s=0.05)
+    assert abs((pl._yield_clear_s - before) - 0.020) < 1e-6
+    after_adv = pl._yield_clear_s
+    for _ in range(5):
+        pl.compute(perc_clear, t1, dt_s=0.05)
+    assert abs(pl._yield_clear_s - after_adv) < 1e-9
+
+    # 2. TURN_INTO_BAY align pre-steer + straight_rev stationary zero-steer settle
+    pl2 = AutonomousMissionPlanner(target_bay="4", vision_v2=True)
+    pl2.park_mode = "reverse"
+    pl2.state = "TURN_INTO_BAY"
+    pl2._turn_bay_phase = "align"
+    pl2.yaw_deg = -270.0
+    pl2.dist_m = 10.0
+    max_steer = math.radians(34.0)
+    t_unaligned = TelemMsg(100, 0.0, 0.1, 0.0, 0.0, 0.0, 1.0, [1.2] * 15, 0)
+    c_align = pl2.compute(perc_clear, t_unaligned, dt_s=0.02)
+    assert c_align.target_v_mps == 0.0 and c_align.target_steer_rad > 0.5
+    assert pl2._turn_bay_phase == "align"
+    t_aligned = TelemMsg(120, 0.0, 0.95 * max_steer, 0.0, 0.0, 0.0, 1.0, [1.2] * 15, 0)
+    pl2.compute(perc_clear, t_aligned, dt_s=0.02)
+    assert pl2._turn_bay_phase == "arc"
+
+    pl2._turn_bay_phase = "straight_rev"
+    pl2._phase_timer_s = 0.0
+    t_steered = TelemMsg(140, 0.0, 0.25, 0.0, 0.0, 0.0, 1.0, [1.2] * 15, 0)
+    c_settle = pl2.compute(perc_clear, t_steered, dt_s=0.02)
+    assert c_settle.target_v_mps == 0.0 and c_settle.target_steer_rad == 0.0
+    t_straight = TelemMsg(160, 0.0, 0.02, 0.0, 0.0, 0.0, 1.0, [1.2] * 15, 0)
+    c_rev = pl2.compute(perc_clear, t_straight, dt_s=0.02)
+    assert c_rev.target_v_mps < 0.0
+
+    # 3. Pinhole bay-sign peak-drop X-anchoring: smaller peak width -> further sign -> larger turn offset
+    def _measure_turn_offset(peak_w: float) -> float:
+        p = AutonomousMissionPlanner(target_bay="4", vision_v2=True)
+        p.park_mode = "reverse"
+        p.state = "PARKING_CORRIDOR"
+        p._corridor_entry_dist = 10.0
+        p._v2_target_number = "4"
+        p.yaw_deg = -270.0
+        p.dist_m = 10.20
+        tm = TelemMsg(100, 0.15, 0.0, 0.0, 0.0, 0.0, 1.0, [1.2] * 15, 0)
+        p.compute(
+            PerceptionResult(True, 1000, 1.2, 1.2, 1.2, 1.2, bay_digit=4, bay_digit_score=0.95, bay_sign_width=peak_w),
+            tm,
+            dt_s=0.02,
+        )
+        p.dist_m = 10.23
+        tm2 = TelemMsg(120, 0.15, 0.0, 0.0, 0.0, 0.0, 1.0, [1.2] * 15, 0)
+        p.compute(
+            PerceptionResult(True, 1000, 1.2, 1.2, 1.2, 1.2, bay_digit=4, bay_digit_score=0.90, bay_sign_width=peak_w - 0.02),
+            tm2,
+            dt_s=0.02,
+        )
+        assert p._v2_target_sign_anchored is True
+        assert abs(p._v2_target_peak_yaw - (-270.0)) < 1e-6
+        assert p._v2_turn_dist is not None
+        return p._v2_turn_dist - 0.20
+
+    off_near = _measure_turn_offset(0.26)
+    off_far = _measure_turn_offset(0.20)
+    assert off_far > off_near + 0.05

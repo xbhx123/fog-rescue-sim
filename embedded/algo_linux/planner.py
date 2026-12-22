@@ -165,6 +165,7 @@ class AutonomousMissionPlanner:
         self._v2_target_order: int | None = None
         self._v2_target_peak_w: float = 0.0
         self._v2_target_peak_dist: float | None = None
+        self._v2_target_peak_yaw: float = -270.0
         self._v2_target_sign_anchored: bool = False
         self._side_stop_target: str | None = None
         self._side_stop_done = False
@@ -380,6 +381,7 @@ class AutonomousMissionPlanner:
                 if perc.bay_sign_width >= self._v2_target_peak_w:
                     self._v2_target_peak_w = perc.bay_sign_width
                     self._v2_target_peak_dist = self.dist_m
+                    self._v2_target_peak_yaw = self.yaw_deg
                 elif (
                     not self._v2_target_sign_anchored
                     and self._v2_target_peak_w >= 0.16
@@ -786,14 +788,13 @@ class AutonomousMissionPlanner:
                     if nr >= 0.96:
                         steer_cmd = self._heading_steer_damped(-270.0, gyro, gain=0.055, kd=0.22)
                     else:
-                        nr_target = 0.72 if self.park_mode == "reverse" else 0.50
-                        nr_gain = 1.45 if self.park_mode == "reverse" else 1.35
-                        right_err = _clamp(nr_target - nr, -0.18, 0.18)
-                        steer_cmd = _clamp(
-                            right_err * nr_gain + self._heading_steer_damped(-270.0, gyro, gain=0.045, kd=0.20),
-                            -0.36,
-                            0.36,
-                        )
+                        if self.park_mode == "reverse":
+                            nr_target = 0.75
+                            lat_yaw_offset = _clamp((nr_target - nr) * 80.0, -10.0, 10.0)
+                        else:
+                            nr_target = 0.55
+                            lat_yaw_offset = _clamp((nr_target - nr) * 80.0, -7.0, 7.0)
+                        steer_cmd = self._heading_steer_damped(-270.0 + lat_yaw_offset, gyro, gain=0.055, kd=0.22)
                 else:
                     right_err = 0.42 - nr
                     steer_cmd = _clamp(
@@ -816,7 +817,13 @@ class AutonomousMissionPlanner:
             if self.vision_v2:
                 if self._v2_target_sign_anchored and self._v2_target_peak_dist is not None:
                     peak_corr_d = self._v2_target_peak_dist - self._corridor_entry_dist
-                    offset_from_peak = 0.700 if self.park_mode == "reverse" else 0.006
+                    w_pk = max(0.14, self._v2_target_peak_w)
+                    yaw_bias_deg = _clamp(self._v2_target_peak_yaw + 270.0, -8.0, 8.0)
+                    est_dx = 0.151 + 0.0585 / w_pk + 0.0055 * yaw_bias_deg
+                    if self.park_mode == "reverse":
+                        offset_from_peak = est_dx + 0.286
+                    else:
+                        offset_from_peak = max(0.0, est_dx - 0.356)
                     self._v2_turn_dist = peak_corr_d + offset_from_peak
                     target_d = self._v2_turn_dist
                 elif self._v2_target_order is not None:
@@ -870,7 +877,7 @@ class AutonomousMissionPlanner:
                     v_cmd = -0.12
                     err_deg = -360.0 - self.yaw_deg
                     steer_cmd = _clamp(-err_deg * 0.055 + 0.22 * gyro, -0.30, 0.30)
-                    if (self.dist_m - self._bay_straight_start_dist) >= 0.098:
+                    if (self.dist_m - self._bay_straight_start_dist) >= 0.082:
                         self.state = "PARKED_DWELL"
                         self._dwell_elapsed_s = 0.0
                         v_cmd = 0.0
