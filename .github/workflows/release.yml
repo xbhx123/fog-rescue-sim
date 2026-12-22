@@ -249,11 +249,12 @@ jobs:
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           TAG: ${{ steps.meta.outputs.tag }}
         run: |
           set -euo pipefail
-          if gh release view "${TAG}" >/dev/null 2>&1; then
-            gh release upload "${TAG}" dist/* --clobber
+          if gh release view "${TAG}" --repo "${GH_REPO}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" dist/* --repo "${GH_REPO}" --clobber
           else
             cat > release_notes.md <<EOF
           ## 雾境驰援 · fog-rescue-sim ${TAG}
@@ -292,6 +293,7 @@ jobs:
           > 首次启动如未存在 \`.venv\`，启动脚本会自动调用 \`uv sync\` 初始化 Python 后端依赖（需本机安装 \`uv\` 或自行准备 Python 3.12+ 依赖环境）。
           EOF
             gh release create "${TAG}" dist/* \
+              --repo "${GH_REPO}" \
               --title "Fog Rescue Sim ${TAG}" \
               --notes-file release_notes.md
           fi
