@@ -139,3 +139,11 @@ PYTHONPATH=. uv run python tools/compare_fpv.py --out /tmp/fpv_compare --steps 0
   - `wait_sideB_forward`：3/3 通过（`wait → side_stop B → final_bay2`），代表结果 x≈0.99–1.22 对应 2 号牌槽位，`ledger.done=True, violations=[]`；
   - `wait_sideA_reverse`：3/3 通过（`wait → side_stop A → final_bay1(reverse)`），代表结果 x≈1.31 槽位2 / x≈1.50–1.51 槽位3，`ledger.done=True, violations=[]`；
 - 回归校验：Python `42 passed`，Rust `6 passed`，`cargo check --all-targets` 无警告。
+
+## 许可证
+
+本项目采用 [MIT + No Capture License (MITNC-1.1)](LICENSE)（source-available，非 OSI 开源）。
+
+- SPDX: `LicenseRef-MITNC-1.1`
+- 除 LICENSE 中定义的 Excluded Party 外，任何人可自由使用、复制、修改、分发和商用。
+- 第三方代码、素材和依赖保留其各自原有的许可与版权。
