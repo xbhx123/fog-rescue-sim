@@ -1,5 +1,7 @@
 # 第 22 届智能车「雾境驰援」仿真工程 (`fog-rescue-sim`)
 
+[![License: MITNC-1.1](https://img.shields.io/badge/License-MITNC--1.1-red.svg)](LICENSE)
+
 面向「**Linux + 深度学习算法端** ↔ **RTOS + 纯 C 控制端**」双节点架构的 3D 双视角仿真、算法验证与文件夹工程工作台。
 
 - **桌面前端**：`desktop/` —— Rust 原生工作台（`eframe/egui` + `wgpu`），不再依赖浏览器/WebView。
