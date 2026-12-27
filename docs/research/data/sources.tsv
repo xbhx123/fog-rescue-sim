@@ -1,0 +1,118 @@
+编号	分类	资料或作者	版本或时间	核验范围	开发价值与边界	链接
+A01	22 赛题	卓晴 · 雾境驰援比赛任务细则	2026-12-17 修改	正文与图示	首读。第二节场地、第四节车模、第三节视频。仍处于编辑状态，软件和判罚未填全。	https://blog.csdn.net/zhuoqingjoking97298/article/details/171080233
+A02	22 赛题	卓晴 · 雾境驰援提问与回答	2026-12-16 修改	11 月和 12 月问答	优先追踪 12 月第 7、8、14、15、17、18、21、23、24、25、26、27 问，分清提问与答复。	https://blog.csdn.net/zhuoqingjoking97298/article/details/171081758
+A03	22 赛题	卓晴 · 第 22 届总规则	2026-12-18 修改	正文	表 1-1 第 10 项、器材和电路板通则。名称有异写，任务占位以专项文档继续查证。	https://blog.csdn.net/zhuoqingjoking97298/article/details/171017946
+A04	22 赛题	雾境驰援 · 实体场地布局	A01 图 1.2.1	看过原图	侧置摄像头与电脑、两根柱、三个低矮圆形物和一片网格。只能说明示意图，坐标与数量不锁定。	https://i-blog.csdnimg.cn/direct/0c282499c3f34d5685a4472ca4728a34.png
+A05	22 赛题	雾境驰援 · 物理边界尺寸图	A01 图 1.2.2	看过原图	黄带内尺寸 3.2 m × 2.4 m。没有标注强制的角标编号及位置。	https://i-blog.csdnimg.cn/direct/c164986c448a439fa81c7d1bdf1ebe1c.png
+A06	22 赛题	卓晴 · 黄金矿工任务细则	2026-12-17 修改	正文	相邻组的红外板、角标、手机渲染背景。只供对照，不移植组别要求。	https://blog.csdn.net/zhuoqingjoking97298/article/details/171080166
+A07	22 赛题	卓晴 · 黄金矿工提问与回答	2026-12-17 修改	正文	12 月第 1、14、24 问可跟踪共用设备，PC 只传位姿仍属于提问者设想。	https://blog.csdn.net/zhuoqingjoking97298/article/details/171081716
+A08	22 赛题	卓晴 · 第 22 届答疑总入口	持续更新	细则所链入口	用于追踪新增跨组答复，本报告未据此认定具体限制。	https://blog.csdn.net/zhuoqingjoking97298/article/details/171038777
+A09	22 赛题	温州大学 · 第 22 届预报名通知	2026 年赛前	公告正文	给出总规则来源、异写“雾镜驰援（龙芯）”。高校报名通知不作判罚依据。	https://eee.wzu.edu.cn/info/1022/36240.htm
+A10	22 赛题	关于雾境驰援的赛题设计 · 来信	2026-12-08 转载	正文	讨论拍屏的延迟、光学影响和直传诉求。它是建议，不能用于证明直传已获准。	https://www.eet-china.com/mp/a544821.html
+V01	22 演示	卓晴 · 增强现实的雾境驰援	2026-12-10	核过关键画面，时长 01:36	A01 正文视频。重点看 00:39、00:50、01:02、01:12、01:26，各视图信息量有差别。	https://www.bilibili.com/video/BV1nuC7zGECT/
+V02	22 演示	卓晴 · 雾境驰援演示	2026-12-03	页面及部分画面	A01 附录，02:57。可参考蓝底白路、箭头和雾效，不推断阈值。	https://www.bilibili.com/video/BV1BakkzzEia/
+V03	22 演示	卓晴 · 智能模型组的简单示例	2026-11-24	附录与视频索引	早期视觉风格入口。与 12 月演示分开保留。	https://www.bilibili.com/video/BV1NCyZzNERh/
+V04	22 演示	卓晴转示 · 雾境驰援同学做的仿真	2026-12-06	抽看画面	约 00:17 可见视角参数、俯视地图和前景标志联调。学生原型，无官方参数效力。	https://www.bilibili.com/video/BV1vwCTzTEYo/
+V05	22 演示	卓晴 · 雾境驰援赛题建议	2026-12-06	视频索引	讨论线索，与 12 月 10 日同名视频区分。	https://www.bilibili.com/video/BV1E9CKzkEi7/
+V06	22 演示	卓晴 · 雾境驰援赛题建议	2026-12-10	视频索引	辅助了解赛题讨论，不作为规则引用。	https://www.bilibili.com/video/BV16bCjzzEpz/
+V07	22 演示	liuruikai963 · intelligent-model	2026-12 快照	仓库首页及 README	同题队伍的传感器、视觉线程和 FSM 设想。所见版本主要是文档和图片，未见可运行仿真。	https://github.com/liuruikai963/intelligent-model
+M01	21 模型	卓晴 · 第 21 届人工智能模型比赛细则	历史方案，页面标 2026-03-02	正文	X 型车、初版任务和多阶段构想。文首另挂规则手册与赛事更改通知，不能只读此页。	https://blog.csdn.net/zhuoqingjoking97298/article/details/154697945
+M02	21 模型	人工智能模型组 · 语雀说明	早期设计	公开正文	原始任务树、技术框架及 X 车 190 mm 轴距预告。勿当成第 22 届轴距。	https://www.yuque.com/liuconglin-9jnuv/ltayd1/pukzv1ydk8vsh67n?singleDoc=
+M03	21 模型	卓晴 · 省赛与区域赛规则手册	2026-02 版	正文与表格	三圈事件、净时间、隐藏穿越面、X-Guardian、X-Verse 和资源分发。用于历史训练用例。	https://blog.csdn.net/zhuoqingjoking97298/article/details/157722712
+M04	21 模型	人工智能模型组 · 赛事更改通知	2026-03-02	正文五项	过渡期改为 4×3 m、自由选车、区分参赛定位和裁判设备、升级 AI 与 AR 模块。	https://blog.csdn.net/zhuoqingjoking97298/article/details/158582421
+M05	21 模型	卓晴 · 3D 赛况自动裁判系统	2026-05-09	专栏正文及获取方式	实时空间对齐、碰撞体、日志、检查点、场景编辑。文内有高校联络途径，未核实目前授权。	https://www.eet-china.com/mp/a493575.html
+M06	21 模型	卓晴 · 分赛区与总决赛承办要求	2026-06-29	正文	5×4 m 核心区、5.5×4.5 m 白布、8×7 m 外场、两定位架和裁判台。	https://blog.csdn.net/zhuoqingjoking97298/article/details/162313323
+M07	21 模型	人工智能模型组 · 现场比赛手册 V1	2026-06-29	经同作者分发页逐图核读	链接指向可读的五张原图。原博客 ID 162404792，若验证拦截优先读 H01–H05。	https://jszn.csdn.net/6a5ddaf0662f9a54cb912a1e.html
+M08	21 模型	卓晴 · 现场比赛手册原发布页	2026-06	经 M06 索引确认地址	页面有时要求验证。M07 与 H01–H05 用于复核。	https://blog.csdn.net/zhuoqingjoking97298/article/details/162404792
+M09	21 模型	卓晴 · 分赛区赛道设计与说明	2026-08-04 转载	第十节	复核 5×4 m、场布与定位架尺寸。	https://www.eet-china.com/mp/a514389.html
+M10	21 模型	卓晴 · 全国总决赛赛道铺设规范	2026-08-24 转载	场地 2 与参考文献	区分模型和视觉两组，模型的承办依据回指 M06。未提供终版事件数值。	https://www.eet-china.com/mp/a519573.html
+M11	21 模型	卓晴 · 比赛流程以及计分标准	2026 赛季	分组判罚表	人工智能模型一栏指向现场比赛手册，视觉组另有判罚。	https://www.eet-china.com/mp/a508141.html
+M12	21 模型	卓晴 · 人工智能模型组答疑	2026-07-03 页面	问答正文	4–6 月讨论过背景和硬件，注意题中假设与最终场务文件的区别。	https://blog.csdn.net/zhuoqingjoking97298/article/details/157686810
+M13	21 模型	卓晴 · 第 21 届总规则	2026-11-23 页面	组别与器材表	对应第 7、8 等各组的入口与历史平台。具体组别查专项版本。	https://blog.csdn.net/zhuoqingjoking97298/article/details/154598625
+M14	21 模型	全国大学生智能汽车竞赛 · 技术报告栏目	查询日	站点栏目	本次未从该栏获得第 21 届模型组完整技术报告集。	https://www.smartcar.zone/channels/1123.html
+M15	21 模型	X-SmartCar · 技术站	2026 赛季	搜索收录可见，直连失败	历史生态入口。访问不稳定，不能据此假设软件能下载或服务仍在维护。	https://www.xsmartcar.com/
+M16	21 模型	X-SmartCar · 下载专区	官网备赛指南指向	地址核对，直连失败	用于查板卡镜像、手册和程序版本，未取得二进制。	https://www.xsmartcar.com/downloads
+M17	21 模型	X-SmartCar · 世界编辑器	2026 赛季	搜索收录的界面文字	道路、坐标、车体参数、图层、检查点、导入导出及游玩视图。未验证后端可用性。	https://www.xsmartcar.com/mr-editor
+M18	21 模型	X-SmartCar · 极客社区	2026-03 至 06 帖子	搜索收录的帖子索引	可追踪坐标系、标定、X01、基线、世界编辑器和待核对的工具。社区帖分官方与用户。	https://www.xsmartcar.com/forum
+H01	21 手册图	现场手册 p.1 · 封面与版本	2026-06 V1	看过原图	确认版本与章节。	https://i-blog.csdnimg.cn/direct/6b1ad0cb51c3459c9ce2d48cb02474bf.jpeg
+H02	21 手册图	现场手册 p.2 · 场地尺寸和设备	2026-06 V1	看过原图	核心比赛区 5×4 m，与 M06 交叉核定。	https://i-blog.csdnimg.cn/direct/d0253cf37bb640d998b9a1bb27efe891.jpeg
+H03	21 手册图	现场手册 p.3 · 入场、计时、裁判	2026-06 V1	看过原图	准备、全场、正式成绩三个维度。	https://i-blog.csdnimg.cn/direct/e7f82144c4774407bc51cb9469b63b50.jpeg
+H04	21 手册图	现场手册 p.4 · 重置、有效成绩、操作限制	2026-06 V1	看过原图	计次与完赛分离，撤场后重置，读第 03–05 节。	https://i-blog.csdnimg.cn/direct/0e70148cfd9149b6a3b32d17487e2729.jpeg
+H05	21 手册图	现场手册 p.5 · 结束与签认	2026-06 V1	看过原图	确认结果后离场。	https://i-blog.csdnimg.cn/direct/e170ecd1a0564b17b808bed7a5fb4785.jpeg
+S01	21 视觉	卓晴 · 人工智能视觉组比赛细则	页面标 2026-04-13	正文与附件目录	同尺度场地、显示两视角、虚拟交互、车顶标识。第 22 届细则直接引用。	https://blog.csdn.net/zhuoqingjoking97298/article/details/154697884
+S02	21 视觉	卓晴 · 智能视觉组虚拟游戏系统	页面标 2025-12-27	使用教程全文	复现重点。SmartCar_VR V1.0、iVCam、spacedesk、逆透视、阈值、地图载入、发车与重置。	https://blog.csdn.net/zhuoqingjoking97298/article/details/156341754
+S03	21 视觉	卓晴 · 智能视觉组规则修改优化	页面标 2026-02-07	正文	同高标定、灰绿色块替换黄色和磁吸固定的原因。旧教程配色以后文为准。	https://blog.csdn.net/zhuoqingjoking97298/article/details/157844047
+S04	21 视觉	卓晴 · 数据集及 AprilTag 支架发布	页面标 2026-03-12	正文、资源入口	十类共 1571 张，image_class 目录、支架说明。视觉组数据不可作为雾境驰援的目标类别表。	https://blog.csdn.net/zhuoqingjoking97298/article/details/158970929
+S05	21 视觉	卓晴 · 人工智能视觉组答疑	页面标 2026-07-25	多月答疑	屏幕要求、标记、现场调试与无线延迟的变化，避免将早期说法沿用。	https://blog.csdn.net/zhuoqingjoking97298/article/details/157686751
+S06	21 视觉	智能视觉组 · 调试环境搭建软件	分享目录 2026-03-17	分享页及文件夹名称	提取码 w3f4，来源 S01/S02/S04。未下载、未运行，当前包内版本需核对。	https://pan.baidu.com/s/1w-RqQvzZ2VuduAzgWPV9tA?pwd=w3f4
+S07	21 视觉	智能视觉组 · 数据集	分享目录 2026-03-12	分享页及文件夹名称	提取码 jf8g，来源 S01/S04。未下载，可用于检验旧版游戏资源加载。	https://pan.baidu.com/s/1Ir2KopJUmcbrbpqg3ziFwg?pwd=jf8g
+S08	21 视觉	卓晴 · TAG16H5 图样	历史参考	原文页	核对码族与图案，不代表 22 届红外板编码。	https://blog.csdn.net/zhuoqingjoking97298/article/details/122119408
+S09	21 视觉	逐飞科技 · 第 21 届视觉组虚拟游戏系统环境搭建教程	2026-01-01	视频索引	配套 S02，观察布场和投屏步骤。	https://www.bilibili.com/video/BV1fJiGB9EmC/
+S10	21 视觉	逐飞科技 · 人工智能视觉组演示车模运行	2026-02-09	视频索引	参考拍屏机构与车体布局。	https://www.bilibili.com/video/BV1abcMzbEa6/
+R01	21 工程	中山大学 SYSU_DDL · 软硬件工程	赛后整理	README 与目录	ArucoCalib-master、Master_RK3588S、TC264D。曝光、吊高、推理与相机高度问题很有价值。	https://github.com/Daigui233/SYSU_DDL
+R02	21 工程	SYSU_DDL · 多任务感知	赛后整理	README 与接口	640×480 单帧、检测、可行驶区、两条路径、标注说明。仓库明确缺数据集与模型成品。	https://github.com/cozylove-girl/X-SmartCar-AI-Model-Multitask
+R03	21 工程	杭电人工智能模型一队 · AR_Xcar	赛后整理（含 Xcar2.md）	README、目录与 Xcar2.md 第 1.1 节	共享内存帧、道路分割、行人和车辆、路牌 OCR、任务会话、串口与回放测试；Xcar2.md 第 1.1 节转述 7 月 V3.0 手册要点（金币 -3 s、移除红绿灯/限速、相机 ≤15 cm、禁 SSH），原件待核。	https://github.com/807454213/AR_Xcar
+R04	21 工程	USTBSmartCar · 21stModel MapEditor	2026-04-07 快照	README 与目录	Python Flask 和 Three.js，2D 编辑与 3D GLB 预览、objects.json。参考编辑工作流。	https://github.com/USTBSmartCar/USTB_21stModel_MapEditor
+R05	21 工程	Y0un · tag_detect	查询日	README 与目录	MIT，ArUco、RANSAC 单应、YAML、视频回放、坐标网格与 Linux 相机环境说明。	https://github.com/Y0un/tag_detect
+R06	21 工程	西北师范大学瞬之队 · xsmartcar-race-stack	赛后整理	README 与目录	上下位机、RKNN 感知和串口分层。自有代码 GPL-3.0-or-later，第三方另核。	https://github.com/123twtd/xsmartcar-race-stack
+R07	21 工程	Dengdxx · PaddleYOLO-RKNN	查询日	README 与目录	检测与分割训练、量化及导出。RKNN 文件不应直接用于龙芯。	https://github.com/Dengdxx/PaddleYOLO-RKNN
+R08	21 工程	rokkieluo · PaddleSeg guide	查询日	教程正文	PP-LiteSeg 数据组织、训练与转换，示例基于通用城市数据，需重做赛题域标注。	https://github.com/rokkieluo/PaddleSeg_guide
+R09	21 工程	Yesihang · Smart-Car-Intelligent-Vision	查询日	README 与目录	重点看 simulation/、map/、test/ 和 project/Algorithm 共用逻辑，区分软件模拟与实车 Mock。	https://github.com/Yesihang/Smart-Car-Intelligent-Vision
+R10	21 工程	西科视觉九队 · rt1064-sokoban-car	赛后整理	README 与目录	多视角识别与位置上报，openartplus_map/main.py 和数字识别入口。硬件限制不跨届继承。	https://github.com/onemott/rt1064-sokoban-car
+R11	21 工程	燕山大学 · ysu-znc-21-smarteyes	赛后整理	README 与目录	双视觉模块、栅格、里程计校正与任务调度。麦轮横移不可移植到阿克曼。	https://github.com/sdadz-luo/ysu-znc-21-smarteyes
+R12	21 工程	FellFlower · 吉林大学视觉程序	赛后整理	README 与目录	视野门控和多目标识别的取舍，区分作者试验与现场采用版本。	https://github.com/FellFlower/The-21st-Session-of-Intelligent-Vision-JLU-Vision-Program
+R13	21 工程	DustveinWalker · 地图重组工具	2026-08-19 提交	目录与短说明	有源码目录和压缩包，说明很短，需要自行核验格式和许可。	https://github.com/DustveinWalker/MapReorganizationTool
+R14	21 工程	uostoc · XsmartCar-setupUI	查询日	文件树	见 ar_receiver.py、templates 及入门手册，工具兼容性未跑通核验。	https://github.com/uostoc/XsmartCar-setupUI
+R15	21 工程	线上目标检测训练项目讲解	2026-02-26	视频索引	X-SmartCar Baseline 目标检测教学线索，查数据与训练流程。	https://www.bilibili.com/video/BV1V1AkzYEG7/
+R16	21 工程	来酱何人 · 智能车人工智能模型国赛记录	2026-08-27	视频索引	追查 8 月现场场布与运行效果，具体参数请看现场文件。	https://www.bilibili.com/video/BV1kC496oE43/
+R17	21 工程	人工智能与机器人协会 · 智能车人工智能模型组国特记录	2026-08-31	视频索引	现场视频候选，未以标题核定名次或判罚。	https://www.bilibili.com/video/BV1P6tt6ZEen/
+R18	21 工程	play_all_night · 模型组赛道识别方案测试 3.0	2026-03-13	视频索引	早期赛道识别实验，勿当终版场景。	https://www.bilibili.com/video/BV1GccDzUE6y/
+A11	22 赛题	龙芯中科 · 2K0300 与 2K0301	查询日	原厂规格页	LA264 单核、1 GHz、USB 2.0 等。芯片能力和参赛许可分别确认。	https://www.loongson.cn/product/show?id=45
+A12	22 赛题	各组交流群推文	12 月第 27 问给出	A02 原链，未读全文	只作为更新入口，不推测群号或有效期。	https://mp.weixin.qq.com/s/mplIfN5cCAq4rjytP028Cg
+T01	工程文档	OpenCV · 标定和三维重建	查询日	文档或上游仓库	相机内外参、畸变、单应与 PnP 计算。	https://docs.opencv.org/4.x/d9/d0c/group__calib3d.html
+T02	工程文档	OpenCV · ArUco 检测	查询日	文档或上游仓库	字典、角点次序、检测参数与姿态估计。	https://docs.opencv.org/4.x/d5/dae/tutorial_aruco_detection.html
+T03	工程文档	AprilRobotics · AprilTag 3	查询日	文档或上游仓库	检测器、码族、精度和速度参数。	https://github.com/AprilRobotics/apriltag
+T04	工程文档	AprilRobotics · tag16h5 图库	查询日	文档或上游仓库	历史视觉组定位靶对照，确认标签的黑边和打印尺寸。	https://github.com/AprilRobotics/apriltag-imgs/tree/master/tag16h5
+T05	工程文档	OpenCV · 几何变换	查询日	文档或上游仓库	warpPerspective 与 remap 用于去畸变、拍屏重采样和固定映射表。	https://docs.opencv.org/4.x/da/d54/group__imgproc__transform.html
+T06	工程文档	ROS · REP 103 单位和坐标约定	查询日	文档或上游仓库	借用 SI、右手、前左上和相机光学坐标的习惯，不要求安装 ROS。	https://github.com/ros-infrastructure/rep/blob/master/rep-0103.rst
+T07	工程文档	Linux 内核 · V4L2 缓冲区	查询日	文档或上游仓库	检查驱动时间戳标志、帧序号和丢帧。	https://docs.kernel.org/userspace-api/media/v4l/buffer.html
+T08	工程文档	Android · Frame Pacing	查询日	文档或上游仓库	显示节奏与缓冲队列，渲染完成不等于已经被拍到。	https://developer.android.com/games/sdk/frame-pacing
+T09	工程文档	Android · CameraX 图像分析	查询日	文档或上游仓库	若做手机相机 AR，核对阻塞与保留最新帧的策略。	https://developer.android.com/media/camera/camerax/analyze
+T10	工程文档	Godot · Viewports	查询日	文档或上游仓库	多个 SubViewport 输出不同视图，控制尺寸与更新。	https://docs.godotengine.org/en/stable/tutorials/rendering/viewports.html
+T11	工程文档	Godot · 渲染器选择	查询日	文档或上游仓库	核对 Mobile、Compatibility 和 Forward+ 的设备范围。	https://docs.godotengine.org/en/stable/tutorials/rendering/renderers.html
+T12	工程文档	Godot · Android 导出	查询日	文档或上游仓库	构建依赖和真机导出的前置条件。	https://docs.godotengine.org/en/stable/tutorials/export/exporting_for_android.html
+T13	工程文档	Godot · PacketPeerUDP	查询日	文档或上游仓库	本地模拟位姿通信原型，协议由团队自定义。	https://docs.godotengine.org/en/stable/classes/class_packetpeerudp.html
+T14	工程文档	Godot · VehicleBody3D	查询日	文档或上游仓库	文档说明车辆物理限制，不能代替实车标定。	https://docs.godotengine.org/en/stable/classes/class_vehiclebody3d.html
+T15	工程文档	Godot · 物理步与渲染帧	查询日	文档或上游仓库	区分固定物理步、显示帧和插值。	https://docs.godotengine.org/en/stable/tutorials/physics/interpolation/physics_interpolation_introduction.html
+T16	工程文档	Godot · Environment	查询日	文档或上游仓库	距离雾和密度参数起点，需独立测试画面白化。	https://docs.godotengine.org/en/stable/classes/class_environment.html
+T17	工程文档	Godot · 读屏着色器	查询日	文档或上游仓库	深度纹理及非线性深度重建，适合车载视图局部雾效。	https://docs.godotengine.org/en/stable/tutorials/shaders/screen-reading_shaders.html
+T18	工程文档	Godot · RayCast3D	查询日	文档或上游仓库	射线、形状扫描与碰撞过滤，用于实体测距起步。	https://docs.godotengine.org/en/stable/classes/class_raycast3d.html
+T19	工程文档	Godot · godot-cpp	查询日	文档或上游仓库	若要复用原生几何库，用此核对绑定与兼容版本。	https://github.com/godotengine/godot-cpp
+T20	工程文档	Unity 6 · Render Texture	查询日	文档或上游仓库	离屏纹理及分辨率设置。	https://docs.unity3d.com/6000.0/Documentation/Manual/class-RenderTexture.html
+T21	工程文档	Unity 6 · URP 多相机	查询日	文档或上游仓库	多台相机和不同输出目标，适合已有 Unity 经验的队伍。	https://docs.unity3d.com/6000.0/Documentation/Manual/urp/cameras-multiple.html
+T22	工程文档	Three.js · WebGLRenderer	查询日	文档或上游仓库	浏览器画布分区、渲染目标与 scissor。	https://threejs.org/docs/pages/WebGLRenderer.html
+T23	工程文档	Three.js · GLTFLoader	查询日	文档或上游仓库	GLB 资产预览和地图编辑器。	https://threejs.org/docs/pages/GLTFLoader.html
+T24	工程文档	MDN · WebSocket	查询日	文档或上游仓库	标准 WebSocket 不会自动背压，应用侧限制队列。	https://developer.mozilla.org/en-US/docs/Web/API/WebSocket
+T25	工程文档	Gazebo Harmonic · Sensors	查询日	文档或上游仓库	IMU 和激光仿真候选，适合需要独立动力学验证时。	https://gazebosim.org/docs/harmonic/sensors/
+T26	工程文档	CARLA · 同步与时间步	查询日	文档或上游仓库	借鉴同步步进与回放，不照搬全尺寸道路和车辆。	https://carla.readthedocs.io/en/latest/adv_synchrony_timestep/
+T27	工程文档	ROS 2 · rosbag2	查询日	文档或上游仓库	多主题记录与回放备选，已有 ROS 2 基础时采用。	https://github.com/ros2/rosbag2
+T28	工程文档	Foxglove · MCAP 规范	查询日	文档或上游仓库	消息通道、记录时间与发布时间。	https://mcap.dev/spec
+T29	工程文档	Nav2 · Regulated Pure Pursuit	查询日	文档或上游仓库	前瞻、曲率降速和碰撞检查思路。	https://github.com/ros-navigation/navigation2/tree/main/nav2_regulated_pure_pursuit_controller
+T30	工程文档	PythonRobotics	查询日	文档或上游仓库	纯跟踪、Reeds–Shepp 和 Hybrid A* 实验入口，核对转角、轴距与倒车。	https://github.com/AtsushiSakai/PythonRobotics
+T31	工程文档	腾讯 · ncnn	查询日	文档或上游仓库	项目列 Linux loongarch64，板级编译、ISA 及实际吞吐仍须验证。	https://github.com/Tencent/ncnn
+T32	工程文档	龙芯中科 · 2K0300 开发板	查询日	文档或上游仓库	参考厂商板级资源。赛题认可范围以 A01/A02 后续版本为准。	https://www.loongson.cn/news/show?id=726
+F01	原图导航	M03 · 示例跑道尺寸图	省区赛手册图 1.3.1	看过原图	建模采用外弧 1.5 m、中心弧 1.3 m、路宽 0.4 m 和直线 1.6 m，几何重构见数据目录。	https://i-blog.csdnimg.cn/direct/689657ea69d94c5f9e3ca2ef5091952a.png
+F02	原图导航	M03 · 早期叠加场景	省区赛手册	看过画面	室内实景、箭头和叠加物，早期概念展示。	https://i-blog.csdnimg.cn/direct/5bf2be96f1ef4cfea83cbd3782b8f74b.gif
+F03	原图导航	M03 · 行人与信号灯	省区赛手册	看过画面	第一视角与斑马线对照。	https://i-blog.csdnimg.cn/direct/1d69ecf20efd45a789ff3e463bcd83e3.gif
+F04	原图导航	M03 · 金币与路线	省区赛手册	看过画面	检查路线箭头和近场视野，不作最终赛道比例依据。	https://i-blog.csdnimg.cn/direct/10b9bd52085a4d64929aafaad180ff91.gif
+F05	原图导航	M03 · 拱门演示	省区赛手册	动图入口与抽帧	与隐藏检查面的计圈逻辑一起阅读。	https://i-blog.csdnimg.cn/direct/dbce6565d7564b37b9ec7b76db3d3e89.gif
+F06	原图导航	M05 · 3D 自动裁判界面	2026-05	看过原图	浏览器、碰撞线框、圈次、计时和事件列表。	https://static.mianbaoban-assets.eet-china.com/xinyu-images/MBXY-CR-4aeefbe5fccd7acd518527f94b1b92b7.png
+F07	原图导航	M05 · 场景编辑界面	2026-05	看过原图	中央画布、对象编辑、图层。	https://static.mianbaoban-assets.eet-china.com/xinyu-images/MBXY-CR-0ce35a732ab979b3d03a9adddc029808.png
+F08	原图导航	M05 · X-Verse 本地导入界面	2026-05	看过原图	预设与本地 zip，界面写 models/ 和 objects.json。仅说明该图所示版本。	https://static.mianbaoban-assets.eet-china.com/xinyu-images/MBXY-CR-a54785d503f53c26df0d2a83ff4ee9b2.png
+F09	原图导航	S01 · 视觉组定位图	图 1.3.1	看过原图	左上起顺时针 15、16、17、18，双发车区是早期示意，分赛区仅留左侧。	https://i-blog.csdnimg.cn/direct/9f85b0781269476a9fbc59c08386596d.png
+F10	原图导航	S02 · V1.0 文件结构	图 1.4.1	看过原图	可见 camera_opencv.exe、opencv_world460.dll 和独立地图目录。	https://i-blog.csdnimg.cn/direct/bb629fbe2cbe46f7baf4c0bead012e97.png
+F11	原图导航	S02 · 主窗口	图 1.5.1	看过原图	定位、场景、第一视角和计时控制的分区。	https://i-blog.csdnimg.cn/direct/7d4340be33ba489b987029e7c8392a90.png
+F12	原图导航	S02 · 车载 Game Window	图 1.5.2	看过原图	两画面旋转后横向排布，参考屏幕旋转和裁剪测试。	https://i-blog.csdnimg.cn/direct/f3b9f430cf764e86b760e2b54449b278.png
+F13	原图导航	S02 · 推箱地图字符表	第 5 节	看过原图	仅用于历史工具，22 届无需沿用栅格。	https://i-blog.csdnimg.cn/direct/ea5eb8187a71432891c32cb977633886.png
+F14	原图导航	A01 · 雾境驰援任务动图	图 1.1.1	看过画面	蓝底白路、黑边与箭头、路侧编号牌。	https://i-blog.csdnimg.cn/direct/88dda391763c426aa1367449e1ec9742.gif
+F15	原图导航	A01 · 车顶标识机构	图 1.2.5	看过原图	15 cm 参考高度和旧式色块板的机械关系。新红外规格待公布。	https://i-blog.csdnimg.cn/direct/a2bb857a29c14f90baeb116c9a81a831.png

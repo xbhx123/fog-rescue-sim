@@ -213,6 +213,7 @@ class PerceptionResult:
     bay_sign_width: float = 0.0
     bay_sign_right: bool = False
     bay_sign_rx: float = 1.0
+    center_blue_row: float = 0.0
     detected_label: str | None = None
 
 
@@ -489,6 +490,23 @@ class VisionPerception(PerceptionBackend):
                     full_img, bay_sign_rx * 720.0, 0.0
                 )
 
+        # 8. Optical depth cue: lowest blue-floor row straddling image center (avoids narrow sign post)
+        center_blue_row = 0.0
+        if not in_fog:
+            lx0, lx1 = int(self.W * 0.36), int(self.W * 0.45)
+            rx0, rx1 = int(self.W * 0.55), int(self.W * 0.64)
+            strips = np.concatenate([blue_floor[:, lx0:lx1], blue_floor[:, rx0:rx1]], axis=1)
+            row_means = strips.mean(axis=1)
+            consec = 0
+            for row in range(int(self.H * 0.96), int(self.H * 0.50) - 1, -1):
+                if float(row_means[row]) >= 0.45:
+                    consec += 1
+                    if consec >= 2:
+                        center_blue_row = (row + 1) / float(self.H)
+                        break
+                else:
+                    consec = 0
+
         label = None
         if in_fog:
             label = "fog"
@@ -549,6 +567,7 @@ class VisionPerception(PerceptionBackend):
             bay_digit=bay_digit,
             bay_digit_score=round(bay_digit_score, 3),
             bay_sign_width=round(bay_sign_width, 3),
+            center_blue_row=round(center_blue_row, 4),
             detected_label=label,
             **hint_fields,
         )

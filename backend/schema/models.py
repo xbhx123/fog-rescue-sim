@@ -86,6 +86,11 @@ class VehicleStateFrame(BaseModel):
     ay_mps2: float = 0.0
     steer_fl_deg: float = 0.0
     steer_fr_deg: float = 0.0
+    servo_horn_deg: float = 0.0
+    wheel_angle_fl_rad: float = 0.0
+    wheel_angle_fr_rad: float = 0.0
+    wheel_angle_rl_rad: float = 0.0
+    wheel_angle_rr_rad: float = 0.0
     motor_rpm_l: float = 0.0
     motor_rpm_r: float = 0.0
     motor_current_l_a: float = 0.0

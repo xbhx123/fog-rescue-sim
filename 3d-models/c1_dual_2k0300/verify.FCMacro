@@ -1,0 +1,72 @@
+"""Reopen final files, check exchange geometry and exercise native joint closure."""
+import json
+import math
+import os
+import sys
+import traceback
+from pathlib import Path
+
+import FreeCAD as App
+import JointObject
+import Part
+
+if os.getenv("C1_BATCH") != "1":
+    raise RuntimeError("Run verify.FCMacro in a separate process with C1_BATCH=1")
+
+root = Path(__file__).resolve().parent
+sys.path.insert(0, str(root))
+import layout as L
+sys.path.insert(0, str(L.BASE))
+import params_c1 as P
+
+
+def verify():
+    d = App.openDocument(str(L.OUT/"C1_R1.FCStd"))
+    d.recompute()
+    report = json.loads((L.OUT/"checks.json").read_text())
+    shapes = [o for o in d.Objects if o.TypeId == "Part::Feature" and o not in d.Clearance.Group]
+    assert len(shapes)==report["features"]
+    assert not d.Clearance.Visibility
+    bad = [o.Name for o in shapes if not o.Shape.isValid() or o.Shape.Volume<=0]
+    assert not bad, bad
+    solid_count = sum(len(o.Shape.Solids) for o in shapes)
+    assert d.Assembly.solve()==0
+    def angles():
+        return [round(d.getObject("Knuckle_"+tag+"_Body").Placement.Rotation.toEuler()[0],4)
+                for tag in ("L","R")]
+    report["reopened_neutral_deg"]=angles()
+    assert max(map(abs,angles()))<.01, angles()
+    d.ServoHornBody.Placement = App.Placement(
+        App.Vector(P.HORN_X_MID,0,P.Z_SERVO_SHAFT),
+        App.Rotation(App.Vector(1,0,0),-math.degrees(P.PHI_MAX)))
+    lock=d.Joints.newObject("App::FeaturePython","TestHornLock")
+    JointObject.GroundedJoint(lock,d.ServoHornBody)
+    d.recompute()
+    assert d.Assembly.solve()==0
+    report["reopened_full_left_deg"]=angles()
+    assert abs(angles()[0]-28)<.05 and abs(angles()[1]-21.42)<.05,angles()
+    App.closeDocument(d.Name)
+    s=Part.read(str(L.OUT/"C1_R1.step"))
+    b=s.optimalBoundingBox(False,False)
+    dims=[round(k,3) for k in (b.XLength,b.YLength,b.ZLength)]
+    report["step_straight_mm"]=dims
+    report["step_solids"]=len(s.Solids)
+    assert len(s.Solids)==solid_count
+    report["step_styled_items"]=(L.OUT/"C1_R1.step").read_bytes().count(b"STYLED_ITEM(")
+    assert report["step_styled_items"]>0
+    assert all(abs(a-b)<.1 for a,b in zip(dims,(290.4,182,142))),dims
+    board=Part.read(str(L.PCB/"carrier.step"))
+    assert board.isValid() and len(board.Solids)==1
+    expected=L.T*(L.W*L.H-(4-math.pi)*L.R**2-len(L.HOLES)*math.pi*(L.DRILL/2)**2)
+    assert abs(board.Volume-expected)<.01
+    report["carrier_volume_mm3"]=round(board.Volume,3)
+    (L.OUT/"checks.json").write_text(json.dumps(report,indent=2))
+    print(json.dumps(report,indent=2),file=sys.__stderr__,flush=True)
+
+
+try:
+    verify()
+except Exception:
+    traceback.print_exc()
+    os._exit(1)
+os._exit(0)

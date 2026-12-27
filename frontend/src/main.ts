@@ -162,7 +162,12 @@ function updateHud(frame: VehicleStateFrame): void {
   playBtn.textContent = frame.running ? "暂停" : frame.dwell_status === "completed" ? "重播" : "开始";
   manualHint.style.display = frame.agent_id === "manual_keyboard" ? "inline-block" : "none";
   baySelect.disabled = frame.agent_id !== "demo_autopilot" && frame.agent_id !== "algo_v1_vision";
-  if (frame.agent_id === "external_hil" || frame.agent_id === "algo_v1_vision") {
+  if (
+    frame.agent_id === "external_hil" ||
+    frame.agent_id === "algo_v1_vision" ||
+    frame.agent_id === "algo_v2_vision" ||
+    frame.agent_id === "algo_v3_vision"
+  ) {
     startFpvUpload();
   } else {
     stopFpvUpload();
@@ -216,9 +221,13 @@ async function bootstrap(): Promise<void> {
         ? "自动驾驶"
         : ag.agent_id === "algo_v1_vision"
           ? "视觉算法 v1"
-          : ag.agent_id === "external_hil"
-            ? "外部联调"
-            : "手动键盘";
+          : ag.agent_id === "algo_v2_vision"
+            ? "视觉算法 v2"
+            : ag.agent_id === "algo_v3_vision"
+              ? "视觉算法 v3"
+              : ag.agent_id === "external_hil"
+                ? "外部联调"
+                : "手动键盘";
     opt.title = ag.description;
     agentSelect.appendChild(opt);
   }

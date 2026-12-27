@@ -9,6 +9,7 @@ from embedded.algo_linux.hal_cam import create_camera
 from embedded.algo_linux.hal_link import create_link
 from embedded.algo_linux.perception import BaselinePerception, VisionPerception
 from embedded.algo_linux.planner import AutonomousMissionPlanner, MissionPlanner
+from embedded.algo_linux.planner_v3 import VisionV3MissionPlanner
 from embedded.algo_linux.proto import MSG_TELEM, ProtoParser, decode_telem, encode_cmd
 
 
@@ -23,6 +24,7 @@ def main() -> None:
     )
     parser.add_argument("--perception", choices=("vision", "baseline"), default="vision")
     parser.add_argument("--vision-v2", action="store_true", help="Enable vision v2 randomized bay reading")
+    parser.add_argument("--vision-v3", action="store_true", help="Enable vision v3 BoshiweiLong C1 closed-loop planner")
     parser.add_argument("--target-bay", choices=("1", "4", "2", "3"), default="4")
     parser.add_argument("--rate-hz", type=float, default=30.0)
     parser.add_argument("--duration-s", type=float, default=0.0, help="0 = run until Ctrl+C")
@@ -34,7 +36,11 @@ def main() -> None:
     cam = None if args.no_cam else create_camera(args.camera or args.sim_http)
     perc_backend = VisionPerception() if args.perception == "vision" else BaselinePerception()
     planner = (
-        AutonomousMissionPlanner(target_bay=args.target_bay, vision_v2=args.vision_v2)
+        (
+            VisionV3MissionPlanner(target_bay=args.target_bay)
+            if args.vision_v3
+            else AutonomousMissionPlanner(target_bay=args.target_bay, vision_v2=args.vision_v2)
+        )
         if args.perception == "vision"
         else MissionPlanner()
     )

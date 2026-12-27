@@ -17,7 +17,7 @@ class ExternalHilAgent(BaseAgent):
 
     WATCHDOG_TIMEOUT_S = 0.50
 
-    def __init__(self, max_speed_mps: float = 1.20, max_steer_deg: float = 32.0) -> None:
+    def __init__(self, max_speed_mps: float = 1.20, max_steer_deg: float = 23.79) -> None:
         self.max_speed_mps = max_speed_mps
         self.max_steer_rad = math.radians(max_steer_deg)
         self._target_v = 0.0
@@ -66,3 +66,10 @@ class AlgoV2VisionAgent(AlgoV1VisionAgent):
     agent_id = "algo_v2_vision"
     display_name = "视觉 v2 (数字识别 + 时序任务)"
     description = "视觉 v2：在 v1 基础上支持提示板时序任务、侧车位停靠、正向/倒车入库与随机轮换车位数字识别。"
+
+
+@register_agent
+class AlgoV3VisionAgent(AlgoV2VisionAgent):
+    agent_id = "algo_v3_vision"
+    display_name = "视觉 v3 (C1 物理闭环)"
+    description = "视觉 v3：面向博思威龙 C1（23.79° / R_min=0.4537m）重构的零真值闭环规划器，支持臂长精确雾区避障、三点掉头、A/B 侧停、双向走廊重定位与光学深度入库。"

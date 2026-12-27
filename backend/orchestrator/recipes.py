@@ -11,6 +11,7 @@ from backend.orchestrator.models import BuildSpec, NodeRegistration, NodeSummary
 BUILTIN_CONTROL_ID = "builtin:control"
 BUILTIN_ALGORITHM_ID = "builtin:algorithm"
 BUILTIN_ALGORITHM_V2_ID = "builtin:algorithm_v2"
+BUILTIN_ALGORITHM_V3_ID = "builtin:algorithm_v3"
 
 
 def builtin_control(root_dir: Path) -> NodeSummary:
@@ -77,6 +78,30 @@ def builtin_algorithm_v2(root_dir: Path) -> NodeSummary:
                 "-m",
                 "embedded.algo_linux.runner",
                 "--vision-v2",
+                "--link",
+                "{link_url}",
+                "--camera",
+                "{camera_url}",
+            ],
+            env={"PYTHONPATH": "{folder}"},
+        ),
+    )
+
+
+def builtin_algorithm_v3(root_dir: Path) -> NodeSummary:
+    return NodeSummary(
+        id=BUILTIN_ALGORITHM_V3_ID,
+        name="内置视觉 v3 (C1)",
+        role="algorithm",
+        folder=str(root_dir),
+        builtin=True,
+        build=BuildSpec(kind="none"),
+        run=RunSpec(
+            program="{python}",
+            args=[
+                "-m",
+                "embedded.algo_linux.runner",
+                "--vision-v3",
                 "--link",
                 "{link_url}",
                 "--camera",

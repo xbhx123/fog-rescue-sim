@@ -16,6 +16,14 @@ TRACK_V1 = ROOT_DIR / "scenes" / "track_v1.json"
 
 def test_30x30_envelope_and_derived_specs() -> None:
     p = VehicleParams()
+    assert math.isclose(p.length_m, 0.2827, abs_tol=1e-4)
+    assert math.isclose(p.width_m, 0.1820, abs_tol=1e-4)
+    assert math.isclose(p.height_m, 0.0785, abs_tol=1e-4)
+    assert math.isclose(p.wheelbase_m, 0.200, abs_tol=1e-4)
+    assert math.isclose(p.track_width_m, 0.155, abs_tol=1e-4)
+    assert math.isclose(p.wheel_radius_m, 0.032, abs_tol=1e-4)
+    assert math.isclose(p.mass_kg, 0.76, abs_tol=1e-4)
+    assert math.isclose(p.gear_ratio, 64.0 / 14.0, abs_tol=1e-4)
     assert p.length_m <= 0.30
     assert p.width_m <= 0.30
     assert p.height_m <= 0.15
@@ -23,8 +31,8 @@ def test_30x30_envelope_and_derived_specs() -> None:
 
     specs = p.derived_specs()
     assert specs["footprint_compliant_30x30"] is True
-    assert specs["min_turn_radius_m"] < 0.30
-    assert specs["max_wheel_torque_nm"] > 0.3
+    assert 0.44 < specs["min_turn_radius_m"] < 0.47
+    assert 0.25 < specs["max_wheel_torque_nm"] < 0.32
     assert specs["no_load_top_speed_mps"] > p.max_speed_mps
     assert specs["static_front_load_n"] + specs["static_rear_load_n"] == pytest_approx(
         p.mass_kg * G_MPS2, abs=0.05
@@ -46,20 +54,40 @@ class _Approx:
 
 def test_ackermann_front_wheel_geometry_and_clamp() -> None:
     veh = AckermannVehicle(x=0.0, y=0.0, yaw=0.0)
-    # Left turn: FL is inner (larger angle), FR is outer (smaller angle)
-    left_delta = math.radians(24.0)
-    fl, fr = veh.ackermann_wheel_angles(left_delta)
-    assert fl > left_delta > fr > 0.0
+    # Mid-steer left turn: FL is inner (larger angle), FR is outer (smaller angle), horn phi < 0
+    mid_delta = math.radians(18.0)
+    fl, fr = veh.ackermann_wheel_angles(mid_delta)
+    assert fl > mid_delta > fr > 0.0
+    assert veh.servo_horn_deg < 0.0
 
-    # Right turn: symmetric opposite signs (FR is inner -> larger magnitude)
-    fl_r, fr_r = veh.ackermann_wheel_angles(-left_delta)
-    assert math.isclose(fl_r, -fr, rel_tol=1e-6)
-    assert math.isclose(fr_r, -fl, rel_tol=1e-6)
+    # Exact stock Boshi C1 full left lock (23.79 deg center -> 28.00 / 21.42 deg, horn -11.435 deg)
+    fl_max, fr_max = veh.ackermann_wheel_angles(math.radians(23.79))
+    assert math.isclose(math.degrees(fl_max), 28.00, abs_tol=0.15)
+    assert math.isclose(math.degrees(fr_max), 21.42, abs_tol=0.15)
+    assert math.isclose(veh.servo_horn_deg, -11.435, abs_tol=0.15)
 
-    # Hard knuckle angle clamp
+    # Right turn: symmetric opposite signs (FR is inner -> larger magnitude, horn > 0)
+    fl_r, fr_r = veh.ackermann_wheel_angles(-mid_delta)
+    assert math.isclose(fl_r, -fr, rel_tol=1e-5)
+    assert math.isclose(fr_r, -fl, rel_tol=1e-5)
+    assert veh.servo_horn_deg > 0.0
+
+    # Hard knuckle angle clamp at stock C1 28.00 deg
     max_inner = math.radians(veh.params.max_inner_wheel_steer_deg)
     fl_big, _ = veh.ackermann_wheel_angles(math.radians(60.0))
     assert math.isclose(fl_big, max_inner, abs_tol=1e-9)
+
+    # Wheel roll angles advance smoothly and wrap cleanly without NaN
+    veh_roll = AckermannVehicle(x=0.0, y=0.0, yaw=0.0)
+    for _ in range(120):
+        veh_roll.step(1.20, 0.0, 0.02)
+    rear_mod = 14.0 * 2.0 * math.pi
+    front_mod = 2.0 * math.pi
+    assert math.isfinite(veh_roll.wheel_angle_rl_rad) and 0.0 <= veh_roll.wheel_angle_rl_rad < rear_mod
+    assert math.isfinite(veh_roll.wheel_angle_rr_rad) and 0.0 <= veh_roll.wheel_angle_rr_rad < rear_mod
+    assert math.isfinite(veh_roll.wheel_angle_fl_rad) and 0.0 <= veh_roll.wheel_angle_fl_rad < front_mod
+    assert math.isfinite(veh_roll.wheel_angle_fr_rad) and 0.0 <= veh_roll.wheel_angle_fr_rad < front_mod
+    assert veh_roll.wheel_angle_rl_rad > 1.0 and veh_roll.wheel_angle_fl_rad >= 0.0
 
 
 def test_standstill_stability_no_drift_or_nan() -> None:

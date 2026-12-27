@@ -1,0 +1,64 @@
+{
+  "kinematics": {
+    "rms_outer_error_deg": 0.41092386599353414,
+    "max_abs_outer_error_deg": 0.6577703756145508,
+    "inner_deg_full_lock": 32.00000000340454,
+    "outer_deg_full_lock": 20.920637512369264,
+    "ideal_outer_deg_full_lock": 21.035041316407636,
+    "min_turn_radius_mm": 420.06690576589006,
+    "axle_intersection_full_lock": [
+      -96.93200544800214,
+      415.15708815006724
+    ],
+    "axle_intersection_x_dev_mm": 3.067994551997856,
+    "axle_intersection_radius_mm": 415.15708815006724
+  },
+  "trajectory": {
+    "full_lock_R_mm": 420.06690576589006,
+    "full_lock_yaw_deg": 143.21663445266663,
+    "full_lock_end_mm": [
+      251.53250654096183,
+      756.5012427167145
+    ],
+    "slalom_span_x_mm": 946.7154922430587,
+    "slalom_span_y_mm": 363.11474724690004,
+    "slalom_peak_y_mm": 363.11474724690004
+  },
+  "envelope": {
+    "limit": {
+      "x": 300.0,
+      "y": 300.0,
+      "z": 300.0
+    },
+    "straight": {
+      "xmin": -140.0,
+      "xmax": 140.0,
+      "ymin": -131.5,
+      "ymax": 131.5,
+      "zmin": 0.0,
+      "zmax": 64.0,
+      "size_x": 280.0,
+      "size_y": 263.0,
+      "size_z": 64.0
+    },
+    "sweep": {
+      "xmin": -140.0,
+      "xmax": 140.60266350901668,
+      "ymin": -142.3988593408232,
+      "ymax": 142.3988593408232,
+      "zmin": 0.0,
+      "zmax": 64.0,
+      "size_x": 280.6026635090167,
+      "size_y": 281.84751995043456,
+      "size_z": 64.0
+    },
+    "margin": {
+      "x_each_side": 9.69866824549166,
+      "y_each_side": 9.07624002478272,
+      "z": 236.0
+    },
+    "pass": true,
+    "samples": 41,
+    "s_max_mm": 8.0084866565
+  }
+}

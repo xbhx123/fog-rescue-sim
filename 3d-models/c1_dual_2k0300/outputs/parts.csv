@@ -1,0 +1,141 @@
+﻿组,代号,说明,实体数,X mm,Y mm,Z mm
+C1,ChassisPan,R1 · 自制底板 4 mm / C1 安装基准,1,268.156,141.0,4.0
+C1,ChassisRulerMarks,C1_ScaleRulerMarkings,2,200.0,122.0,0.22
+C1,ServoTower,C1_ServoTower_Vertical,1,17.0,27.6,65.5
+C1,FrontCrossBridge,C1_FrontCrossBridge,2,15.5,78.4,7.0
+C1,FrontSuspTower_L,C1_FrontSuspTower_L,1,35.8,8.4,31.7
+C1,UpperHingePin_L,C1_UpperHingePin_L,1,33.0,5.2,5.2
+C1,LowerHingePin_L,C1_LowerHingePin_L,1,24.0,5.2,5.2
+C1,CasterClips_L,C1_CasterClips_Yellow_L,2,24.5,6.2,6.2
+C1,UpperArm_L,C1_UpperArm_L,1,30.8,19.9,6.6
+C1,UpperCamberLink_L,C1_UpperCamberLink_L,1,7.651,13.162,7.2
+C1,LowerArm_L,C1_LowerArm_L,1,29.7,29.0,6.6
+C1,Kingpin_L,C1_Kingpin_L,1,5.7,6.4,28.85
+C1,KingpinSpring_L,C1_KingpinSpring_L,1,11.904,10.677,5.828
+C1,Knuckle_L,C1_SteeringKnuckle_L,1,18.2,16.964,15.1
+C1,KnuckleBall_L,C1_KnuckleBallStud_L,1,4.6,5.0,6.4
+C1,FrontStubAxle_L,C1_FrontStubAxle_L,1,6.8,22.5,6.8
+C1,FrontSuspTower_R,C1_FrontSuspTower_R,1,35.8,8.4,31.7
+C1,UpperHingePin_R,C1_UpperHingePin_R,1,33.0,5.2,5.2
+C1,LowerHingePin_R,C1_LowerHingePin_R,1,24.0,5.2,5.2
+C1,CasterClips_R,C1_CasterClips_Yellow_R,2,24.5,6.2,6.2
+C1,UpperArm_R,C1_UpperArm_R,1,30.8,19.9,6.6
+C1,UpperCamberLink_R,C1_UpperCamberLink_R,1,7.651,13.162,7.2
+C1,LowerArm_R,C1_LowerArm_R,1,29.7,29.0,6.6
+C1,Kingpin_R,C1_Kingpin_R,1,5.7,6.4,28.85
+C1,KingpinSpring_R,C1_KingpinSpring_R,1,11.904,10.677,5.828
+C1,Knuckle_R,C1_SteeringKnuckle_R,1,18.2,16.964,15.1
+C1,KnuckleBall_R,C1_KnuckleBallStud_R,1,4.6,5.0,6.4
+C1,FrontStubAxle_R,C1_FrontStubAxle_R,1,6.8,22.5,6.8
+C1,SteeringServo,C1_SteeringServo_SU400,1,41.7,20.0,54.0
+C1,ServoHorn,C1_ServoHorn_Pendulum,1,2.8,22.4,35.5
+C1,ServoHornBalls,C1_ServoHornBallStuds,3,5.9,20.6,31.9
+C1,TieRod_L,C1_TieRod_L,1,13.638,36.746,3.0
+C1,TieRodEnds_L,C1_TieRodBallCups_L,2,21.9,55.736,4.7
+C1,TieRod_R,C1_TieRod_R,1,13.638,36.746,3.0
+C1,TieRodEnds_R,C1_TieRodBallCups_R,2,21.9,55.736,4.7
+C1,RearMotorPod,C1_RearMotorPod,7,60.5,100.0,43.0
+C1,RearMotor_L,C1_RearMotor_RS380_L,1,27.7,37.4,27.7
+C1,MotorEndBell_L,C1_MotorEndBell_L,1,26.7,36.0,26.7
+C1,MotorTerminal_L,C1_MotorTerminal_L,2,12.4,3.5,6.05
+C1,MotorShaft_L,C1_MotorShaft_L,1,2.3,18.5,2.3
+C1,Pinion_L,C1_BrassPinion_14T_L,1,10.5,10.5,10.5
+C1,SpurGear_L,C1_SpurGear_64T_L,1,39.503,9.5,39.503
+C1,RearAxle_L,C1_RearHalfAxle_L,1,13.8,68.5,11.951
+C1,RearMotor_R,C1_RearMotor_RS380_R,1,27.7,37.4,27.7
+C1,MotorEndBell_R,C1_MotorEndBell_R,1,26.7,36.0,26.7
+C1,MotorTerminal_R,C1_MotorTerminal_R,2,12.4,3.5,6.05
+C1,MotorShaft_R,C1_MotorShaft_R,1,2.3,18.5,2.3
+C1,Pinion_R,C1_BrassPinion_14T_R,1,10.5,10.5,10.5
+C1,SpurGear_R,C1_SpurGear_64T_R,1,39.493,9.5,39.493
+C1,RearAxle_R,C1_RearHalfAxle_R,1,13.768,68.5,12.396
+C1,RearBearings,C1_RearBearings_6800ZZ_x4,4,19.0,100.0,19.0
+C1,Tire_FL,C1_Tire_64x27_FL,1,64.0,27.0,64.0
+C1,Rim_FL,C1_Rim_Red5Spoke_F_FL,1,47.0,24.85,47.0
+C1,WheelNut_FL,C1_WheelNut_M4_FL,1,8.8,4.9,8.8
+C1,Tire_FR,C1_Tire_64x27_FR,1,64.0,27.0,64.0
+C1,Rim_FR,C1_Rim_Red5Spoke_F_FR,1,47.0,24.85,47.0
+C1,WheelNut_FR,C1_WheelNut_M4_FR,1,8.8,4.9,8.8
+C1,Tire_RL,C1_Tire_64x27_RL,1,64.0,27.0,64.0
+C1,Rim_RL,C1_Rim_Red5Spoke_R_RL,1,47.0,24.85,47.0
+C1,WheelNut_RL,C1_WheelNut_M4_RL,1,8.8,4.9,8.8
+C1,Tire_RR,C1_Tire_64x27_RR,1,64.0,27.0,64.0
+C1,Rim_RR,C1_Rim_Red5Spoke_R_RR,1,47.0,24.85,47.0
+C1,WheelNut_RR,C1_WheelNut_M4_RR,1,8.8,4.9,8.8
+C1,Screws_Steel,C1_Screws_Steel,6,208.216,103.6,18.689
+C1,Screws_Black,C1_Screws_Black,6,10.0,75.6,54.4
+C1,Wires_Red,C1_MotorWires_Red,2,58.163,52.1,32.6
+C1,Wires_Black,C1_MotorWires_Black,2,57.763,62.1,32.1
+C1,ServoWire_Red,C1_ServoWire_Red,1,103.2,22.0,39.2
+C1,ServoWire_Black,C1_ServoWire_Black,1,103.2,22.0,39.2
+C1,ServoWire_White,C1_ServoWire_White,1,103.2,22.0,39.2
+C1,BulletConnectors,C1_BulletConnectors_Gold,4,11.8,63.2,3.2
+C1,HeatShrinkSleeves,C1_HeatShrinkSleeves,4,14.5,64.7,4.7
+11,APillars,APillars · 4 × Ø6 / M3 / L71,4,75.0,70.0,71.0
+11,ABolts,ABolts · 上下对锁 / 螺纹简化,8,74.52,69.52,81.5
+11,AFrame,AFrame · 镂空转接架 / 2.5 mm,1,90.0,120.0,2.5
+11,ASpacers,ASpacers · 4 × M3×8 铜柱,4,76.0,96.0,8.0
+11,AFasteners,AFasteners · M3×5 + M3×6,8,75.52,95.52,16.1
+11,ACarrier,ACarrier · 自研 PCB 板框 / 80×116×1.6,1,80.0,116.0,1.6
+11,ASilk,ASilk · 预留区边界,4,62.85,32.85,0.02
+11,ATerminal,ATerminal · 两侧低压接口占位,2,76.0,24.0,8.0
+11,AContacts,AContacts · 信号 / 供电接口示意,18,72.0,21.62,0.35
+11,ASeekFreeLS2K0300,ASeekFreeLS2K0300 · 逐飞 CoreBoard V1.0 / RTOS / 66×48,1,48.0,66.0,1.6
+11,AHeaders,AHeaders · 2.54 双排母座包络 / H10,3,45.57,55.73,10.0
+11,AHeaderTips,AHeaderTips · 焊端示意 / 非封装,108,44.74,54.9,0.38
+11,ADevices,ADevices · SoC / DDR / eMMC / Wi-Fi,4,25.0,30.0,1.5
+11,ASink,ASink · 13×13 散热片参考,1,13.0,13.0,6.0
+11,AReset,AReset · 复位,1,5.2,5.2,2.0
+11,AUSB,AUSB · USB1 / USB0 / USB-UART · 外壳估算,3,45.6,14.0,7.2
+11,ATongues,ATongues · 接口舌片,3,43.6,12.4,3.674
+12,BPillars,BPillars · 4 × Ø6 / M3 / L57,4,61.5,113.0,57.0
+12,BBolts,BBolts · 上下对锁 / 螺纹简化,8,61.02,112.52,67.5
+12,BFrame,BFrame · 镂空转接架 / 2.5 mm,1,82.0,120.0,2.5
+12,BSpacers,BSpacers · 4 × M3×8 铜柱,4,76.0,96.0,8.0
+12,BFasteners,BFasteners · M3×5 + M3×6,8,75.52,95.52,16.1
+12,BCarrier,BCarrier · 自研 PCB 板框 / 80×116×1.6,1,80.0,116.0,1.6
+12,BSilk,BSilk · 预留区边界,4,62.85,32.85,0.02
+12,BTerminal,BTerminal · 两侧低压接口占位,2,76.0,24.0,8.0
+12,BContacts,BContacts · 信号 / 供电接口示意,18,72.0,21.62,0.35
+12,BSeekFreeLS2K0300,BSeekFreeLS2K0300 · 逐飞 CoreBoard V1.0 / Linux / 66×48,1,48.0,66.0,1.6
+12,BHeaders,BHeaders · 2.54 双排母座包络 / H10,3,45.57,55.73,10.0
+12,BHeaderTips,BHeaderTips · 焊端示意 / 非封装,108,44.74,54.9,0.38
+12,BDevices,BDevices · SoC / DDR / eMMC / Wi-Fi,4,25.0,30.0,1.5
+12,BSink,BSink · 13×13 散热片参考,1,13.0,13.0,6.0
+12,BReset,BReset · 复位,1,5.2,5.2,2.0
+12,BUSB,BUSB · USB1 / USB0 / USB-UART · 外壳估算,3,45.6,14.0,7.2
+12,BTongues,BTongues · 接口舌片,3,43.6,12.4,3.674
+13,TrayPillars,TrayPillars · 4 × Ø6 / M2.5 / L9,4,32.0,91.0,9.0
+13,TrayBolts,TrayBolts · 上下对锁 / 螺纹简化,8,30.6,89.6,19.0
+13,BatteryTray,BatteryTray · 中置电池托盘 / 利用原 4 槽,1,42.0,94.0,8.0
+13,Pack2S,Pack2S · 2S 电池包参考 76×34×22,1,34.0,76.0,22.0
+13,Straps,Straps · 双环绑带,2,44.0,53.0,26.0
+13,PowerPillars,PowerPillars · 4 × Ø6 / M3 / L10,4,36.0,23.6,10.0
+13,PowerBolts,PowerBolts · 上下对锁 / 螺纹简化,8,35.52,23.12,19.6
+13,PowerBoard,PowerBoard · 有刷双 H 桥及稳压电源板 / 机械占位,1,42.0,84.0,1.6
+13,DriverSinks,DriverSinks · 左右 RS-380 驱动 / 散热占位,2,24.0,66.0,10.0
+13,Regulator,Regulator · DC/DC 占位,1,18.0,20.0,9.0
+13,PowerIO,PowerIO · 左右电机端子,2,7.0,76.0,10.0
+13,PackIO,PackIO · 电池接口,1,5.0,18.0,8.0
+14,OpticPillars,OpticPillars · 4 × Ø6 / M3 / L41,4,73.5,113.0,41.0
+14,OpticBolts,OpticBolts · 上下对锁 / 螺纹简化,8,73.02,112.52,52.0
+14,OpticBridge,OpticBridge · 屏架横梁 / 3 mm,1,100.0,166.0,3.0
+14,Display,Display · 约 5 英寸横屏机身 / 150×72×8.5,1,8.5,150.0,72.0
+14,Glass,Glass · 110×62 有效区,1,0.1,110.0,62.0
+14,Map,Map · 720×540 视口示意,1,0.08,52.0,39.0
+14,FPV,FPV · 720×540 视口示意,1,0.08,52.0,39.0
+14,Cradle,Cradle · U 形底槽与两侧限位,1,15.0,158.0,74.0
+14,Pads,Pads · 顶压与背衬泡棉,2,14.0,148.0,69.0
+15,HoodFixings,HoodFixings · 4 × M2.5×10 / 下置六角螺母,8,83.8,153.023,12.0
+15,Hood,Hood · 黑色半罩 / 顶盖快拆,1,96.0,164.0,76.0
+15,IRBase,IRBase · 可换定位板底垫,1,60.0,60.0,2.0
+15,IRBoard,IRBoard · 红外定位板参考 / 待定,1,60.0,60.0,1.6
+15,IRWindows,IRWindows · 灯头限高示意 / 非官方灯型,3,46.0,46.0,5.4
+14,CameraSeat,CameraSeat · 相机粘接底座,1,14.0,28.0,25.5
+14,Camera,Camera · 拍屏相机包络 / 经 B 端采集,1,12.0,25.0,21.0
+14,M12,M12 · 广角近焦 / 沿 −X,1,8.0,16.0,16.0
+14,OpticalGlass,OpticalGlass · 镜片,1,0.4,10.0,10.0
+16,ToFBracket,ToFBracket · 前伸下挂粘接耳,2,6.0,81.0,29.0
+16,RangePCB,RangePCB · 多区 ToF 阵列板占位,1,1.6,92.0,20.0
+16,RangeHeads,RangeHeads · 三组多区测距窗口 / 逻辑 15 束待标定,3,3.4,74.0,7.0
+16,RangeGlass,RangeGlass · 收发窗口,6,0.4,72.0,3.2

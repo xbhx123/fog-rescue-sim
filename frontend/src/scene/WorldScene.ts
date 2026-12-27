@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { arena2dToYup } from "../coords";
 import type { DemoRoutePt, RoadDef, TrackPayload, VehicleStateFrame } from "../types";
 
@@ -171,8 +172,8 @@ export class WorldScene {
   public readonly scene = new THREE.Scene();
   private readonly arenaH: number;
   private readonly carGroup = new THREE.Group();
-  private readonly flWheel = new THREE.Group();
-  private readonly frWheel = new THREE.Group();
+  private readonly c1Parts: Record<string, THREE.Object3D> = {};
+  private readonly c1UnitX = new THREE.Vector3(1, 0, 0);
   private readonly zoneHintsGroup = new THREE.Group();
   private readonly centerlinesGroup = new THREE.Group();
   private readonly gridGroup = new THREE.Group();
@@ -971,61 +972,47 @@ export class WorldScene {
   }
 
   private buildCar(): void {
-    // 30x30 cm competition envelope: 0.290 x 0.220 x 0.145 m, L=0.190 m, T=0.186 m, r_w=0.030 m
-    const body = new THREE.Mesh(
-      new THREE.BoxGeometry(0.29, 0.052, 0.20),
-      new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.4 })
+    // Load the pure BoshiweiLong C1 articulated CAD assembly (282.7 x 182.0 x 78.5 mm).
+    const loader = new GLTFLoader();
+    loader.load(
+      "/models/boshi_c1.glb",
+      (gltf) => {
+        const root = gltf.scene;
+        const names = [
+          "ChassisStatic",
+          "ServoHorn",
+          "TieRod_L",
+          "TieRod_R",
+          "Knuckle_L",
+          "Knuckle_R",
+          "FrontWheel_L",
+          "FrontWheel_R",
+          "RearWheel_L",
+          "RearWheel_R",
+          "Pinion_L",
+          "Pinion_R",
+        ];
+        root.traverse((obj) => {
+          obj.layers.set(LAYER_GLOBAL_ONLY);
+          if ((obj as THREE.Mesh).isMesh) {
+            obj.castShadow = true;
+            obj.receiveShadow = true;
+          }
+          if (names.includes(obj.name)) {
+            this.c1Parts[obj.name] = obj;
+          }
+        });
+        if (this.c1Parts.FrontWheel_L) this.c1Parts.FrontWheel_L.rotation.order = "YXZ";
+        if (this.c1Parts.FrontWheel_R) this.c1Parts.FrontWheel_R.rotation.order = "YXZ";
+        // Set neutral pivots immediately on load
+        this.applyC1Pose(0, 0, 0, 0, 0, 0, 0);
+        this.carGroup.add(root);
+      },
+      undefined,
+      (err) => {
+        console.error("Failed to load Boshi C1 GLB model:", err);
+      }
     );
-    body.position.set(0.095, 0.046, 0);
-    body.castShadow = true;
-    this.carGroup.add(body);
-
-    const mast = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.007, 0.007, 0.075, 8),
-      new THREE.MeshStandardMaterial({ color: 0x94a3b8 })
-    );
-    mast.position.set(0.075, 0.104, 0);
-    this.carGroup.add(mast);
-
-    const irBoard = new THREE.Mesh(
-      new THREE.BoxGeometry(0.08, 0.006, 0.08),
-      new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.6 })
-    );
-    irBoard.position.set(0.075, 0.142, 0);
-    this.carGroup.add(irBoard);
-
-    // F15-style asymmetric 4-LED roof IR marker domes (total height <= 0.15 m)
-    const ledGeo = new THREE.SphereGeometry(0.006, 10, 8);
-    const ledMat = new THREE.MeshBasicMaterial({ color: 0xff2244 });
-    const ledCoords: Array<[number, number]> = [
-      [0.047, -0.028],
-      [0.103, -0.028],
-      [0.047, 0.028],
-      [0.093, 0.022],
-    ];
-    for (const [lx, lz] of ledCoords) {
-      const led = new THREE.Mesh(ledGeo, ledMat);
-      led.position.set(lx, 0.144, lz);
-      this.carGroup.add(led);
-    }
-
-    // Dark front bumper bar at x = +0.238 m
-    const bumper = new THREE.Mesh(
-      new THREE.BoxGeometry(0.012, 0.018, 0.19),
-      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 })
-    );
-    bumper.position.set(0.238, 0.026, 0);
-    this.carGroup.add(bumper);
-
-    // Dual rear BLDC motor housings flanking rear axle inboard of RL/RR wheels
-    const motorGeo = new THREE.CylinderGeometry(0.016, 0.016, 0.040, 14);
-    motorGeo.rotateX(Math.PI / 2);
-    const motorMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.75, roughness: 0.3 });
-    const motorL = new THREE.Mesh(motorGeo, motorMat);
-    motorL.position.set(0.0, 0.030, -0.052);
-    const motorR = new THREE.Mesh(motorGeo, motorMat);
-    motorR.position.set(0.0, 0.030, 0.052);
-    this.carGroup.add(motorL, motorR);
 
     // 15-beam front ToF range fan (LAYER_GLOBAL_ONLY, unaffected by fog)
     const numBeams = 15;
@@ -1035,8 +1022,8 @@ export class WorldScene {
       const ang = -halfFov + frac * (2 * halfFov);
       this.tofAngles.push(ang);
       const geo = new THREE.BufferGeometry().setFromPoints([
-        new THREE.Vector3(0.24, 0.045, 0),
-        new THREE.Vector3(0.24 + 1.2 * Math.cos(ang), 0.045, -1.2 * Math.sin(ang)),
+        new THREE.Vector3(0.2507, 0.035, 0),
+        new THREE.Vector3(0.2507 + 1.2 * Math.cos(ang), 0.035, -1.2 * Math.sin(ang)),
       ]);
       const line = new THREE.Line(
         geo,
@@ -1047,26 +1034,108 @@ export class WorldScene {
     }
     this.carGroup.add(this.tofGroup);
 
-    const wheelGeo = new THREE.CylinderGeometry(0.030, 0.030, 0.028, 16);
-    wheelGeo.rotateX(Math.PI / 2);
-    const wheelMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.85 });
-    const rl = new THREE.Mesh(wheelGeo, wheelMat);
-    rl.position.set(0.0, 0.030, -0.093);
-    const rr = new THREE.Mesh(wheelGeo, wheelMat);
-    rr.position.set(0.0, 0.030, 0.093);
-    this.carGroup.add(rl, rr);
-
-    const fl = new THREE.Mesh(wheelGeo, wheelMat);
-    this.flWheel.position.set(0.19, 0.030, -0.093);
-    this.flWheel.add(fl);
-    const fr = new THREE.Mesh(wheelGeo, wheelMat);
-    this.frWheel.position.set(0.19, 0.030, 0.093);
-    this.frWheel.add(fr);
-    this.carGroup.add(this.flWheel, this.frWheel);
-
     this.carGroup.rotation.order = "YXZ";
     setLayerRecursive(this.carGroup, LAYER_GLOBAL_ONLY);
     this.scene.add(this.carGroup);
+  }
+
+  private applyC1Pose(
+    thL: number,
+    thR: number,
+    phi: number,
+    angFL: number,
+    angFR: number,
+    angRL: number,
+    angRR: number
+  ): void {
+    const HORN_X_MID = 0.2053;
+    const X_HORN = 0.2035;
+    const Z_SERVO_SHAFT = 0.0518;
+    const HORN_R = 0.0268;
+    const SAVER_DY = 0.008;
+    const X_KP = 0.200;
+    const Y_KP = 0.0635;
+    const ARM_X = 0.011;
+    const ARM_Y = 0.007164;
+    const Z_TIE = 0.025;
+    const SCRUB_R = 0.014;
+    const HALF_TRACK = 0.0775;
+    const WHEEL_Z = 0.032;
+    const MOTOR_X = 0.02313677;
+    const SPUR_Y = 0.05875;
+    const MOTOR_Z = 0.0285;
+    const GEAR_RATIO = 64.0 / 14.0;
+
+    if (this.c1Parts.ServoHorn) {
+      this.c1Parts.ServoHorn.position.set(HORN_X_MID, Z_SERVO_SHAFT, 0);
+      this.c1Parts.ServoHorn.rotation.set(phi, 0, 0);
+    }
+    const updateTieRod = (name: string, side: number, th: number) => {
+      const obj = this.c1Parts[name];
+      if (!obj) return;
+      const cp = Math.cos(phi);
+      const sp = Math.sin(phi);
+      const p0 = new THREE.Vector3(
+        X_HORN,
+        Z_SERVO_SHAFT + side * SAVER_DY * sp - HORN_R * cp,
+        -(side * SAVER_DY * cp + HORN_R * sp)
+      );
+      const ct = Math.cos(th);
+      const st = Math.sin(th);
+      const vx = -ARM_X;
+      const vy = -side * ARM_Y;
+      const p1 = new THREE.Vector3(
+        X_KP + vx * ct - vy * st,
+        Z_TIE,
+        -(side * Y_KP + vx * st + vy * ct)
+      );
+      obj.position.copy(p0).add(p1).multiplyScalar(0.5);
+      const dir = p1.clone().sub(p0).normalize();
+      obj.quaternion.setFromUnitVectors(this.c1UnitX, dir);
+    };
+    updateTieRod("TieRod_L", 1, thL);
+    updateTieRod("TieRod_R", -1, thR);
+
+    if (this.c1Parts.Knuckle_L) {
+      this.c1Parts.Knuckle_L.position.set(X_KP, 0, -Y_KP);
+      this.c1Parts.Knuckle_L.rotation.set(0, thL, 0);
+    }
+    if (this.c1Parts.Knuckle_R) {
+      this.c1Parts.Knuckle_R.position.set(X_KP, 0, Y_KP);
+      this.c1Parts.Knuckle_R.rotation.set(0, thR, 0);
+    }
+    if (this.c1Parts.FrontWheel_L) {
+      this.c1Parts.FrontWheel_L.position.set(
+        X_KP - SCRUB_R * Math.sin(thL),
+        WHEEL_Z,
+        -(Y_KP + SCRUB_R * Math.cos(thL))
+      );
+      this.c1Parts.FrontWheel_L.rotation.set(0, thL, -angFL);
+    }
+    if (this.c1Parts.FrontWheel_R) {
+      this.c1Parts.FrontWheel_R.position.set(
+        X_KP + SCRUB_R * Math.sin(thR),
+        WHEEL_Z,
+        Y_KP + SCRUB_R * Math.cos(thR)
+      );
+      this.c1Parts.FrontWheel_R.rotation.set(0, thR, -angFR);
+    }
+    if (this.c1Parts.RearWheel_L) {
+      this.c1Parts.RearWheel_L.position.set(0, WHEEL_Z, -HALF_TRACK);
+      this.c1Parts.RearWheel_L.rotation.set(0, 0, -angRL);
+    }
+    if (this.c1Parts.RearWheel_R) {
+      this.c1Parts.RearWheel_R.position.set(0, WHEEL_Z, HALF_TRACK);
+      this.c1Parts.RearWheel_R.rotation.set(0, 0, -angRR);
+    }
+    if (this.c1Parts.Pinion_L) {
+      this.c1Parts.Pinion_L.position.set(MOTOR_X, MOTOR_Z, -SPUR_Y);
+      this.c1Parts.Pinion_L.rotation.set(0, 0, GEAR_RATIO * angRL);
+    }
+    if (this.c1Parts.Pinion_R) {
+      this.c1Parts.Pinion_R.position.set(MOTOR_X, MOTOR_Z, SPUR_Y);
+      this.c1Parts.Pinion_R.rotation.set(0, 0, GEAR_RATIO * angRR);
+    }
   }
 
   public faceCameraForFpv(camPos: THREE.Vector3): void {
@@ -1101,8 +1170,16 @@ export class WorldScene {
     this.carGroup.rotation.x = THREE.MathUtils.degToRad(frame.bump_roll_deg);
     const flRad = THREE.MathUtils.degToRad(frame.steer_fl_deg ?? frame.steer_deg);
     const frRad = THREE.MathUtils.degToRad(frame.steer_fr_deg ?? frame.steer_deg);
-    this.flWheel.rotation.y = flRad;
-    this.frWheel.rotation.y = frRad;
+    const phiRad = THREE.MathUtils.degToRad(frame.servo_horn_deg ?? (-frame.steer_deg * (11.435 / 23.79)));
+    this.applyC1Pose(
+      flRad,
+      frRad,
+      phiRad,
+      frame.wheel_angle_fl_rad ?? 0,
+      frame.wheel_angle_fr_rad ?? 0,
+      frame.wheel_angle_rl_rad ?? 0,
+      frame.wheel_angle_rr_rad ?? 0
+    );
 
     // Update animated crossing pedestrian
     if (this.pedestrianGroup.children.length > 0) {
@@ -1121,7 +1198,7 @@ export class WorldScene {
         const ang = this.tofAngles[i];
         const line = this.tofLines[i];
         const posAttr = line.geometry.getAttribute("position") as THREE.BufferAttribute;
-        posAttr.setXYZ(1, 0.24 + d * Math.cos(ang), 0.045, -d * Math.sin(ang));
+        posAttr.setXYZ(1, 0.2507 + d * Math.cos(ang), 0.035, -d * Math.sin(ang));
         posAttr.needsUpdate = true;
         const mat = line.material as THREE.LineBasicMaterial;
         if (d < 0.35) {

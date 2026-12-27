@@ -1,0 +1,174 @@
+"""Optional A/B UART harness on a separate, unsaved copy of C1 R2."""
+
+import json
+import math
+import os
+import sys
+import traceback
+from pathlib import Path
+
+import FreeCAD as App
+import FreeCADGui as Gui
+import ImportGui
+import MeshPart
+import Part
+from FreeCAD import Vector as V
+
+if os.environ.get("C1_BATCH") != "1":
+    raise RuntimeError("Use C1_BATCH=1 in a separate FreeCAD process.")
+
+root = Path(__file__).resolve().parent
+out = root / "outputs" / "uart"
+out.mkdir(exist_ok=True)
+cache = root / ".render" / "uart"
+cache.mkdir(exist_ok=True, parents=True)
+sys.path.insert(0, str(root.parent / "c1_dual_2k0300"))
+from build_r1 import C, P, block, col, world
+
+
+def route(points, radius):
+    """Constant-radius tangent bends with straight tails at both plugs."""
+    a = points[0]
+    edges = []
+    for prev, corner, nxt in zip(points, points[1:], points[2:]):
+        v = (corner - prev).normalize()
+        w = (nxt - corner).normalize()
+        angle = v.getAngle(w)
+        offset = radius * math.tan(angle / 2)
+        u, t = corner - v * offset, corner + w * offset
+        assert (u - a).dot(v) > 0
+        center = corner + (w - v).normalize() * (radius / math.cos(angle / 2))
+        mid = center + (corner - center).normalize() * radius
+        edges.extend([Part.makeLine(a, u), Part.Arc(u, mid, t).toShape()])
+        a = t
+    assert (points[-1] - a).z < 0
+    edges.append(Part.makeLine(a, points[-1]))
+    return Part.Wire(edges)
+
+
+def build():
+    d = App.openDocument(str(out.parent / "C1_R2.FCStd"))
+    d.Label = "C1 R2 · UART 线束评审"
+    d.Assembly.Label = "C1_R2_UART"
+    group = d.addObject("App::DocumentObjectGroup", "UartHarness")
+    group.Label = "17 · A ↔ B / UART 4P"
+    d.ChassisBody.addObject(group)
+    additions = {}
+
+    def add(name, sh, c, note):
+        assert sh.isValid() and sh.Volume > 0, name
+        o = d.addObject("Part::Feature", name)
+        o.Shape = sh
+        o.Label = f"{name} · {note}"
+        o.ViewObject.ShapeColor = col(c)
+        o.ViewObject.DisplayMode = "Shaded"
+        group.addObject(o)
+        additions[name] = o
+
+    # Assign B's inboard generic I/O block to the link; keep the other I/O block.
+    for o in (d.BTerminal, d.BContacts):
+        o.Shape = o.Shape.cut(block(-54, -33, 72, 12, 30, 20))
+        assert o.Shape.Volume > 0
+    terminals = {"A": (67, -33, 84.6), "B": (-54, -33, 74.6)}
+    for tag, (x, y, z) in terminals.items():
+        add("JLink" + tag, block(x, y, z, 6, 12, 5, 0.6), "eeeeec", "4P 直插座参考")
+        add(
+            "Plug" + tag, block(x, y, z + 5, 5.8, 11, 4.4, 0.5), "ffb644", "4P 插头参考"
+        )
+    path = route(
+        [
+            V(67, -33, 94),
+            V(67, -33, 107),
+            V(67, -88, 107),
+            V(-45, -88, 107),
+            V(-45, -52, 107),
+            V(-54, -33, 107),
+            V(-54, -33, 84),
+        ],
+        10,
+    )
+    profile = Part.Wire(Part.makeCircle(2, V(67, -33, 94), V(0, 0, 1)))
+    cable = path.makePipeShell([profile], True, True)
+    add("Link4P", cable, "ff8a13", "UART 两对绞线 / Ø4 包络，弯曲 R10")
+    for k, x in enumerate((-12, 32), 1):
+        # Replaceable adhesive clip. Opening on outer face, clear of the lid seam.
+        clip = block(x, -86.25, 102.5, 9, 8.5, 9)
+        clip = clip.cut(Part.makeCylinder(2.25, 12, V(x - 6, -88, 107), V(1, 0, 0)))
+        clip = clip.cut(block(x, -91, 105.4, 12, 6, 3.2))
+        add(f"Clip{k}", clip, "1ba697", "侧贴开口线夹 / 示意")
+    d.recompute()
+    assert d.Assembly.solve() == 0
+    allparts = {o.Name: world(o) for o in d.Objects if o.TypeId == "Part::Feature"}
+    errors = []
+
+    def check(name, a, other, b):
+        if a.BoundBox.intersect(b.BoundBox):
+            vol = a.common(b).Volume
+            if vol > 1e-4:
+                errors.append((name, other, round(vol, 4)))
+
+    for n in additions:
+        for m, s in allparts.items():
+            if m != n:
+                check(n, allparts[n], m, s)
+    for name in ("ATop", "BTop"):
+        for solid in allparts[name].Solids:
+            b = solid.BoundBox
+            start = V(b.Center.x, b.Center.y, b.ZMax - 1.65)
+            tool = Part.makeCylinder(3.5, 55, start)
+            for n in additions:
+                check(n, allparts[n], name + " tool", tool)
+    for i in range(-20, 21):
+        for dz in (-4.5, 0, 4.5):
+            state = P.solve_steering_with_bump(i / 20, dz, dz)
+            for body, pose in state["poses"].items():
+                pl = C.make_placement(pose)
+                for o in d.getObject(body).Group:
+                    if o.TypeId != "Part::Feature":
+                        continue
+                    s = o.Shape.copy()
+                    s.Placement = pl.multiply(o.Placement)
+                    for n in additions:
+                        check(n, allparts[n], o.Name, s)
+    report = {
+        "centerline_mm": round(path.Length, 2),
+        "bend_radius_mm": 10,
+        "bundle_diameter_mm": 4,
+        "socket_center_xyz_mm": terminals,
+        "pose_samples": 123,
+        "screw_access_diameter_mm": 7,
+        "cable_hood_gap_mm": round(cable.distToShape(allparts["Hood"])[0], 2),
+        "errors": errors,
+    }
+    print(report, file=sys.__stderr__, flush=True)
+    assert not errors
+    Gui.activeDocument().activeView().viewAxonometric()
+    Gui.activeDocument().activeView().fitAll()
+    d.saveAs(str(out / "C1_R2_UART.FCStd"))
+    ImportGui.export([d.Assembly], str(out / "C1_R2_UART.step"))
+    step = Part.read(str(out / "C1_R2_UART.step"))
+    bb = step.optimalBoundingBox(False, False)
+    report["step_mm"] = [round(k, 3) for k in (bb.XLength, bb.YLength, bb.ZLength)]
+    assert report["step_mm"] == [290.4, 182, 141], report["step_mm"]
+    meta = {}
+    for key, sh in allparts.items():
+        obj = d.getObject(key)
+        if obj in d.Clearance.Group:
+            continue
+        meta[key] = {
+            "group": "link" if key in additions else "car",
+            "color": list(obj.ViewObject.ShapeColor[:3]),
+        }
+        MeshPart.meshFromShape(
+            Shape=sh, LinearDeflection=0.12, AngularDeflection=0.22, Relative=False
+        ).write(str(cache / f"{key}.stl"))
+    (cache / "parts.json").write_text(json.dumps(meta))
+    (out / "checks.json").write_text(json.dumps(report, indent=2))
+
+
+try:
+    build()
+except Exception:  # noqa: BLE001 - report any macro failure to the batch caller
+    traceback.print_exc(file=sys.__stderr__)
+    os._exit(1)
+os._exit(0)

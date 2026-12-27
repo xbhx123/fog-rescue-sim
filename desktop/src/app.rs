@@ -637,7 +637,7 @@ impl FogApp {
         }
         matches!(
             self.frame.as_ref().map(|f| f.agent_id.as_str()),
-            Some("algo_v1_vision") | Some("algo_v2_vision") | Some("external_hil")
+            Some("algo_v1_vision") | Some("algo_v2_vision") | Some("algo_v3_vision") | Some("external_hil")
         )
     }
 
@@ -708,6 +708,7 @@ impl FogApp {
             PaletteItem { cmd: PaletteCommand::SelectAgent("manual_keyboard".into()), category: "MODE", title: "手动键盘驾驶".into(), subtitle: "manual_keyboard".into(), shortcut: "" },
             PaletteItem { cmd: PaletteCommand::SelectAgent("algo_v1_vision".into()), category: "MODE", title: "内置视觉 v1".into(), subtitle: "algo_v1_vision".into(), shortcut: "" },
             PaletteItem { cmd: PaletteCommand::SelectAgent("algo_v2_vision".into()), category: "MODE", title: "内置视觉 v2".into(), subtitle: "algo_v2_vision".into(), shortcut: "" },
+            PaletteItem { cmd: PaletteCommand::SelectAgent("algo_v3_vision".into()), category: "MODE", title: "内置视觉 v3 (C1)".into(), subtitle: "algo_v3_vision".into(), shortcut: "" },
             PaletteItem { cmd: PaletteCommand::OpenTaskEditor, category: "TASK", title: "自定义时序任务…".into(), subtitle: "FRS-1 custom editor".into(), shortcut: "" },
             PaletteItem { cmd: PaletteCommand::OpenQrConsole, category: "QR", title: "二维码时序控制台…".into(), subtitle: "multi-board timeline round-robin".into(), shortcut: "" },
             PaletteItem { cmd: PaletteCommand::OpenRefereeReport, category: "REF", title: "打开裁判与精度报告…".into(), subtitle: "referee verdict events obb".into(), shortcut: "" },
@@ -1194,7 +1195,7 @@ impl FogApp {
         }
         let vision_agent = matches!(
             self.frame.as_ref().map(|f| f.agent_id.as_str()),
-            Some("algo_v1_vision") | Some("algo_v2_vision")
+            Some("algo_v1_vision") | Some("algo_v2_vision") | Some("algo_v3_vision")
         );
         if self.connected && vision_agent && now.duration_since(self.last_vision_poll) >= Duration::from_millis(125) {
             self.last_vision_poll = now;
@@ -1405,6 +1406,7 @@ impl FogApp {
                         "manual_keyboard" => "手动键盘",
                         "algo_v1_vision" => "视觉 v1",
                         "algo_v2_vision" => "视觉 v2",
+                        "algo_v3_vision" => "视觉 v3",
                         "external_hil" => "外部联调",
                         _ => "演示自动",
                     };
@@ -1417,6 +1419,7 @@ impl FogApp {
                                 ("manual_keyboard", "手动键盘"),
                                 ("algo_v1_vision", "内置视觉 v1"),
                                 ("algo_v2_vision", "内置视觉 v2"),
+                                ("algo_v3_vision", "内置视觉 v3"),
                             ] {
                                 if ui.selectable_label(active == id, label).clicked() && active != id {
                                     self.api.send_ws(serde_json::json!({"cmd": "select_agent", "agent_id": id}));

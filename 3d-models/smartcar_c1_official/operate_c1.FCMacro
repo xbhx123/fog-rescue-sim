@@ -1,0 +1,537 @@
+# -*- coding: utf-8 -*-
+"""Interactive FreeCAD Control Panel Macro for BoshiweiLong C1 Smart-Car Model.
+
+Features:
+  - 3D Ackermann steering slider (u = -1..+1), quick buttons & smooth loop animation
+  - Independent / synced left & right front kingpin coil-spring bump (+-4.5 mm)
+    with live 3D bump-steer tie-rod re-solving and visual spring compression
+  - Rear 64:14 gear-coupled drive & wheel rolling with Ackermann e-differential
+  - Bare-kit toggle (hide/show servo, pendulum horn, tie rods & servo leads)
+  - Native FreeCAD Assembly joint-marker toggle & one-click mouse-drag activation
+  - Camera preset buttons & full neutral reset
+
+Run from FreeCAD: Macro -> Macros... -> operate_c1.FCMacro -> Execute
+"""
+
+import importlib.util
+import math
+import os
+import sys
+
+import FreeCAD as App
+import FreeCADGui as Gui
+
+try:
+    from PySide6 import QtCore, QtWidgets
+except ImportError:
+    from PySide import QtCore, QtGui as QtWidgets
+
+PROJECT_DIR = "/home/xbhx123/Documents/默认项目/smartcar_c1_official"
+DOC_PATH = os.path.join(PROJECT_DIR, "outputs", "boshi_c1_official.FCStd")
+PARAMS_PATH = os.path.join(PROJECT_DIR, "params_c1.py")
+
+if PROJECT_DIR not in sys.path:
+    sys.path.insert(0, PROJECT_DIR)
+
+_spec = importlib.util.spec_from_file_location("c1_params_macro", PARAMS_PATH)
+P = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(P)
+
+VX = App.Vector(1.0, 0.0, 0.0)
+VY = App.Vector(0.0, 1.0, 0.0)
+VZ = App.Vector(0.0, 0.0, 1.0)
+GEAR_RATIO = float(P.SPUR_TEETH) / float(P.PINION_TEETH)   # 64 / 14 = 4.5714
+
+
+def make_placement(spec):
+    kind = spec[0]
+    if kind == "yaw_z":
+        _, x, y, z, yaw = spec
+        return App.Placement(App.Vector(x, y, z), App.Rotation(VZ, math.degrees(yaw)))
+    if kind == "roll_x":
+        _, x, y, z, phi = spec
+        return App.Placement(App.Vector(x, y, z), App.Rotation(VX, math.degrees(phi)))
+    if kind == "rod_3d":
+        _, p0, p1 = spec
+        v0, v1 = App.Vector(*p0), App.Vector(*p1)
+        return App.Placement((v0 + v1) * 0.5, App.Rotation(VX, v1 - v0))
+    raise ValueError("Unknown placement kind: %s" % (kind,))
+
+
+def find_or_open_doc():
+    for doc in App.listDocuments().values():
+        if doc.Name == "Boshi_C1_Official" or "BoshiweiLong_C1" in doc.Label:
+            App.setActiveDocument(doc.Name)
+            return doc
+    if os.path.exists(DOC_PATH):
+        doc = App.openDocument(DOC_PATH)
+        App.setActiveDocument(doc.Name)
+        return doc
+    raise FileNotFoundError("Cannot find C1 FCStd at: " + DOC_PATH)
+
+
+def stop_existing_panel():
+    old = getattr(Gui, "_c1_control_panel", None)
+    if old is not None:
+        try:
+            old.stop_timers()
+            old.close()
+            old.deleteLater()
+        except Exception:
+            pass
+    Gui._c1_control_panel = None
+
+
+class C1ControlPanel(QtWidgets.QDialog):
+    def __init__(self, doc, parent=None):
+        super().__init__(parent)
+        self.doc = doc
+        self.asm = doc.getObject("Assembly")
+        self.joints = doc.getObject("Joints")
+        self.has_assembly_bodies = doc.getObject("ServoHornBody") is not None
+
+        self.u = 0.0
+        self.dz_l = 0.0
+        self.dz_r = 0.0
+        self.wheel_deg_l = 0.0
+        self.wheel_deg_r = 0.0
+        self.front_deg_l = 0.0
+        self.front_deg_r = 0.0
+        self.steer_phase = 0.0
+        self._last_manual_drive = 0.0
+        self._updating_ui = False
+
+        # Cache neutral spring shapes & last dz so Z-scaling only runs when bump actually changes
+        self._spring_cache = {}
+        self._last_dz = {"L": 0.0, "R": 0.0}
+        for tag in ("L", "R"):
+            sp = doc.getObject(f"KingpinSpring_{tag}")
+            if sp is not None and not sp.Shape.isNull():
+                self._spring_cache[tag] = sp.Shape.copy()
+
+        self.steer_timer = QtCore.QTimer(self)
+        self.steer_timer.setInterval(40)  # 25 fps
+        self.steer_timer.timeout.connect(self._on_steer_tick)
+
+        self.drive_timer = QtCore.QTimer(self)
+        self.drive_timer.setInterval(40)  # 25 fps
+        self.drive_timer.timeout.connect(self._on_drive_tick)
+
+        self._build_ui()
+        self.apply_state()
+
+    def _build_ui(self):
+        self.setWindowTitle("博思 C1 车模交互控制台")
+        self.setWindowFlags(self.windowFlags() | QtCore.Qt.Tool)
+        self.setMinimumWidth(360)
+
+        root = QtWidgets.QVBoxLayout(self)
+
+        # ---- 1. Steering ----
+        g_steer = QtWidgets.QGroupBox("转向控制 (3D 阿克曼机构)")
+        ls = QtWidgets.QVBoxLayout(g_steer)
+        row_s = QtWidgets.QHBoxLayout()
+        row_s.addWidget(QtWidgets.QLabel("右"))
+        self.sld_steer = QtWidgets.QSlider(QtCore.Qt.Horizontal)
+        self.sld_steer.setRange(-100, 100)
+        self.sld_steer.setValue(0)
+        self.sld_steer.valueChanged.connect(self._on_steer_slider)
+        row_s.addWidget(self.sld_steer)
+        row_s.addWidget(QtWidgets.QLabel("左"))
+        ls.addLayout(row_s)
+
+        row_sb = QtWidgets.QHBoxLayout()
+        b_right = QtWidgets.QPushButton("满右 (-1)")
+        b_center = QtWidgets.QPushButton("回正 (0)")
+        b_left = QtWidgets.QPushButton("满左 (+1)")
+        self.btn_steer_play = QtWidgets.QPushButton("循环演示")
+        self.btn_steer_play.setCheckable(True)
+        b_right.clicked.connect(lambda: self.set_steer_u(-1.0))
+        b_center.clicked.connect(lambda: self.set_steer_u(0.0))
+        b_left.clicked.connect(lambda: self.set_steer_u(1.0))
+        self.btn_steer_play.toggled.connect(self._toggle_steer_play)
+        for b in (b_right, b_center, b_left, self.btn_steer_play):
+            row_sb.addWidget(b)
+        ls.addLayout(row_sb)
+
+        self.lbl_telem = QtWidgets.QLabel("")
+        self.lbl_telem.setStyleSheet("font-family: monospace; font-size: 11px;")
+        ls.addWidget(self.lbl_telem)
+        root.addWidget(g_steer)
+
+        # ---- 2. Front Kingpin Suspension Bump ----
+        g_bump = QtWidgets.QGroupBox("前悬架主销弹簧跳动 (±4.5 mm)")
+        lb = QtWidgets.QVBoxLayout(g_bump)
+
+        r_bl = QtWidgets.QHBoxLayout()
+        r_bl.addWidget(QtWidgets.QLabel("左前轮:"))
+        self.sld_dz_l = QtWidgets.QSlider(QtCore.Qt.Horizontal)
+        self.sld_dz_l.setRange(-45, 45)
+        self.sld_dz_l.setValue(0)
+        self.sld_dz_l.valueChanged.connect(self._on_bump_l)
+        r_bl.addWidget(self.sld_dz_l)
+        self.lbl_dz_l = QtWidgets.QLabel("+0.0 mm")
+        self.lbl_dz_l.setFixedWidth(58)
+        r_bl.addWidget(self.lbl_dz_l)
+        lb.addLayout(r_bl)
+
+        r_br = QtWidgets.QHBoxLayout()
+        r_br.addWidget(QtWidgets.QLabel("右前轮:"))
+        self.sld_dz_r = QtWidgets.QSlider(QtCore.Qt.Horizontal)
+        self.sld_dz_r.setRange(-45, 45)
+        self.sld_dz_r.setValue(0)
+        self.sld_dz_r.valueChanged.connect(self._on_bump_r)
+        r_br.addWidget(self.sld_dz_r)
+        self.lbl_dz_r = QtWidgets.QLabel("+0.0 mm")
+        self.lbl_dz_r.setFixedWidth(58)
+        r_br.addWidget(self.lbl_dz_r)
+        lb.addLayout(r_br)
+
+        r_bc = QtWidgets.QHBoxLayout()
+        self.chk_sync_bump = QtWidgets.QCheckBox("左右同步跳动")
+        b_bump_zero = QtWidgets.QPushButton("弹簧回零")
+        b_bump_zero.clicked.connect(self.reset_bump)
+        r_bc.addWidget(self.chk_sync_bump)
+        r_bc.addStretch()
+        r_bc.addWidget(b_bump_zero)
+        lb.addLayout(r_bc)
+        root.addWidget(g_bump)
+
+        # ---- 3. Rear 64:14 Drive & Wheel Roll ----
+        g_drv = QtWidgets.QGroupBox("后驱运转 (64:14 齿比 + 电子差速)")
+        ld = QtWidgets.QVBoxLayout(g_drv)
+
+        r_dm = QtWidgets.QHBoxLayout()
+        r_dm.addWidget(QtWidgets.QLabel("手动转角:"))
+        self.sld_drive = QtWidgets.QSlider(QtCore.Qt.Horizontal)
+        self.sld_drive.setRange(-360, 360)
+        self.sld_drive.setValue(0)
+        self.sld_drive.valueChanged.connect(self._on_drive_slider)
+        r_dm.addWidget(self.sld_drive)
+        self.lbl_drive = QtWidgets.QLabel("0°")
+        self.lbl_drive.setFixedWidth(44)
+        r_dm.addWidget(self.lbl_drive)
+        ld.addLayout(r_dm)
+
+        r_da = QtWidgets.QHBoxLayout()
+        self.btn_drive_play = QtWidgets.QPushButton("连续运转")
+        self.btn_drive_play.setCheckable(True)
+        self.btn_drive_play.toggled.connect(self._toggle_drive_play)
+        r_da.addWidget(self.btn_drive_play)
+        r_da.addWidget(QtWidgets.QLabel("转速:"))
+        self.sld_speed = QtWidgets.QSlider(QtCore.Qt.Horizontal)
+        self.sld_speed.setRange(30, 360)
+        self.sld_speed.setValue(140)
+        r_da.addWidget(self.sld_speed)
+        ld.addLayout(r_da)
+        root.addWidget(g_drv)
+
+        # ---- 4. Display, Camera & Native Assembly Drag ----
+        g_view = QtWidgets.QGroupBox("显示 / 视角 / 原生拖拽")
+        lv = QtWidgets.QVBoxLayout(g_view)
+
+        self.chk_bare = QtWidgets.QCheckBox("隐藏舵机与拉杆（出厂空套件）")
+        self.chk_bare.toggled.connect(self.toggle_bare_kit)
+        lv.addWidget(self.chk_bare)
+
+        self.chk_joints = QtWidgets.QCheckBox("显示装配运动副标记 (Joints)")
+        self.chk_joints.toggled.connect(self.toggle_joint_markers)
+        lv.addWidget(self.chk_joints)
+
+        row_cam = QtWidgets.QHBoxLayout()
+        for label, key in (("等轴", "iso"), ("俯视", "top"), ("正前", "front"),
+                           ("转向", "steer"), ("后驱", "rear")):
+            btn = QtWidgets.QPushButton(label)
+            btn.clicked.connect(lambda _=False, k=key: self.set_camera(k))
+            row_cam.addWidget(btn)
+        lv.addLayout(row_cam)
+
+        row_act = QtWidgets.QHBoxLayout()
+        b_drag = QtWidgets.QPushButton("激活原生鼠标拖拽 (Assembly)")
+        b_drag.clicked.connect(self.activate_native_drag)
+        b_reset = QtWidgets.QPushButton("全部复位")
+        b_reset.clicked.connect(self.reset_all)
+        row_act.addWidget(b_drag)
+        row_act.addWidget(b_reset)
+        lv.addLayout(row_act)
+        root.addWidget(g_view)
+
+    # ---------------- state application ----------------
+    def _update_spring_visual(self, tag, dz):
+        if abs(dz - self._last_dz.get(tag, 0.0)) < 1e-6:
+            return
+        base_sh = self._spring_cache.get(tag)
+        sp_obj = self.doc.getObject(f"KingpinSpring_{tag}")
+        if base_sh is None or sp_obj is None:
+            return
+        self._last_dz[tag] = dz
+        z_anchor = P.SPRING_Z0
+        orig_h = P.SPRING_Z1 - P.SPRING_Z0
+        # Keep spring non-degenerate even at full -4.5 mm bump (compress visually down to 32%)
+        sz = max(0.32, (orig_h + dz) / orig_h)
+        m = App.Matrix()
+        m.A33 = sz
+        m.A34 = z_anchor * (1.0 - sz)
+        sp_obj.Shape = base_sh.transformGeometry(m)
+
+    def apply_state(self):
+        st = P.solve_steering_with_bump(self.u, self.dz_l, self.dz_r)
+        if self.has_assembly_bodies:
+            # 1. ServoHorn & TieRods
+            for bname in ("ServoHornBody", "TieRod_L_Body", "TieRod_R_Body"):
+                obj = self.doc.getObject(bname)
+                if obj is not None:
+                    obj.Placement = make_placement(st["poses"][bname])
+            # 2. Knuckles (yaw + bump Z)
+            for tag in ("L", "R"):
+                kn = self.doc.getObject(f"Knuckle_{tag}_Body")
+                if kn is not None:
+                    kn.Placement = make_placement(st["poses"][f"Knuckle_{tag}_Body"])
+            # 3. Front wheels (yaw + bump Z + local Y rolling)
+            for tag, roll_deg in (("L", self.front_deg_l), ("R", self.front_deg_r)):
+                fw = self.doc.getObject(f"FrontWheel_{tag}_Body")
+                if fw is not None:
+                    _, wx, wy, wz, yaw = st["poses"][f"FrontWheel_{tag}_Body"]
+                    rot = App.Rotation(VZ, math.degrees(yaw)).multiply(App.Rotation(VY, roll_deg))
+                    fw.Placement = App.Placement(App.Vector(wx, wy, wz), rot)
+            # 4. Rear wheels (64T spur + half-axle) & Pinions (14T brass, opposite rotation)
+            for s, tag, wdeg in ((+1, "L", self.wheel_deg_l), (-1, "R", self.wheel_deg_r)):
+                rw = self.doc.getObject(f"RearWheel_{tag}_Body")
+                if rw is not None:
+                    rw.Placement = App.Placement(
+                        App.Vector(P.X_REAR, s * P.HALF_TRACK, P.WHEEL_Z),
+                        App.Rotation(VY, wdeg),
+                    )
+                pin = self.doc.getObject(f"Pinion_{tag}_Body")
+                if pin is not None:
+                    pin.Placement = App.Placement(
+                        App.Vector(P.MOTOR_CENTER_X, s * P.SPUR_Y, P.MOTOR_Z),
+                        App.Rotation(VY, -wdeg * GEAR_RATIO),
+                    )
+
+        # 5. Update coil spring compression visuals
+        self._update_spring_visual("L", self.dz_l)
+        self._update_spring_visual("R", self.dz_r)
+
+        self.doc.recompute()
+
+        R = st["turn_radius"]
+        r_str = "∞" if R is None else f"{R:.0f} mm"
+        self.lbl_telem.setText(
+            f"u={self.u:+.2f}  φ={st['phi_deg']:+5.1f}°  "
+            f"θL={math.degrees(st['theta_l']):+5.1f}°  θR={math.degrees(st['theta_r']):+5.1f}°\n"
+            f"阿克曼误差={math.degrees(st['outer_error']):+.2f}°   R={r_str}   "
+            f"残差={st['max_residual_mm']:.1e} mm"
+        )
+        return st
+
+    # ---------------- UI slots ----------------
+    def set_steer_u(self, u):
+        self._updating_ui = True
+        self.u = max(-1.0, min(1.0, float(u)))
+        self.sld_steer.setValue(int(round(self.u * 100.0)))
+        self._updating_ui = False
+        self.apply_state()
+
+    def _on_steer_slider(self, val):
+        if self._updating_ui:
+            return
+        self.u = val / 100.0
+        self.apply_state()
+
+    def _toggle_steer_play(self, checked):
+        if checked:
+            self.steer_phase = math.asin(max(-1.0, min(1.0, self.u)))
+            self.steer_timer.start()
+            self.btn_steer_play.setText("暂停演示")
+        else:
+            self.steer_timer.stop()
+            self.btn_steer_play.setText("循环演示")
+
+    def _on_steer_tick(self):
+        self.steer_phase += 0.08
+        self.set_steer_u(math.sin(self.steer_phase))
+
+    def _on_bump_l(self, val):
+        if self._updating_ui:
+            return
+        self.dz_l = val / 10.0
+        self.lbl_dz_l.setText(f"{self.dz_l:+.1f} mm")
+        if self.chk_sync_bump.isChecked():
+            self._updating_ui = True
+            self.dz_r = self.dz_l
+            self.sld_dz_r.setValue(val)
+            self.lbl_dz_r.setText(f"{self.dz_r:+.1f} mm")
+            self._updating_ui = False
+        self.apply_state()
+
+    def _on_bump_r(self, val):
+        if self._updating_ui:
+            return
+        self.dz_r = val / 10.0
+        self.lbl_dz_r.setText(f"{self.dz_r:+.1f} mm")
+        if self.chk_sync_bump.isChecked():
+            self._updating_ui = True
+            self.dz_l = self.dz_r
+            self.sld_dz_l.setValue(val)
+            self.lbl_dz_l.setText(f"{self.dz_l:+.1f} mm")
+            self._updating_ui = False
+        self.apply_state()
+
+    def reset_bump(self):
+        self._updating_ui = True
+        self.dz_l = 0.0
+        self.dz_r = 0.0
+        self.sld_dz_l.setValue(0)
+        self.sld_dz_r.setValue(0)
+        self.lbl_dz_l.setText("+0.0 mm")
+        self.lbl_dz_r.setText("+0.0 mm")
+        self._updating_ui = False
+        self.apply_state()
+
+    def _diff_ratios(self):
+        st = P.steering_state(self.u)
+        R = st["turn_radius"]
+        if R is None:
+            return 1.0, 1.0
+        if self.u >= 0:
+            return (R - P.HALF_TRACK) / R, (R + P.HALF_TRACK) / R
+        return (R + P.HALF_TRACK) / R, (R - P.HALF_TRACK) / R
+
+    def _advance_drive(self, d_deg):
+        rl, rr = self._diff_ratios()
+        self.wheel_deg_l = (self.wheel_deg_l + d_deg * rl) % 360000.0
+        self.wheel_deg_r = (self.wheel_deg_r + d_deg * rr) % 360000.0
+        self.front_deg_l = (self.front_deg_l + d_deg * rl) % 360000.0
+        self.front_deg_r = (self.front_deg_r + d_deg * rr) % 360000.0
+
+    def _on_drive_slider(self, val):
+        if self._updating_ui:
+            return
+        d = val - self._last_manual_drive
+        self._last_manual_drive = val
+        self.lbl_drive.setText(f"{val}°")
+        self._advance_drive(d)
+        self.apply_state()
+
+    def _toggle_drive_play(self, checked):
+        if checked:
+            self.drive_timer.start()
+            self.btn_drive_play.setText("停止运转")
+        else:
+            self.drive_timer.stop()
+            self.btn_drive_play.setText("连续运转")
+
+    def _on_drive_tick(self):
+        d = self.sld_speed.value() * 0.04
+        self._advance_drive(d)
+        self.apply_state()
+
+    def toggle_bare_kit(self, hide):
+        vis = not hide
+        for name in ("03_ServoStatic", "ServoHornBody", "TieRod_L_Body", "TieRod_R_Body",
+                     "SteeringServo", "ServoWire_Red", "ServoWire_Black", "ServoWire_White"):
+            o = self.doc.getObject(name)
+            if o is not None and o.ViewObject is not None:
+                o.ViewObject.Visibility = vis
+
+    def toggle_joint_markers(self, show):
+        if self.joints is None:
+            return
+        for j in self.joints.Group:
+            if j.ViewObject is not None:
+                j.ViewObject.Visibility = show
+
+    def set_camera(self, key):
+        try:
+            view = Gui.activeDocument().activeView()
+            if key == "iso":
+                view.viewAxonometric()
+                view.fitAll()
+            elif key == "top":
+                view.viewTop()
+                view.fitAll()
+            elif key == "front":
+                view.viewFront()
+                view.fitAll()
+            elif key == "steer":
+                view.viewRear()
+                view.fitAll()
+            elif key == "rear":
+                view.viewIsometric()
+                view.fitAll()
+        except Exception:
+            pass
+
+    def stop_timers(self):
+        self.steer_timer.stop()
+        self.drive_timer.stop()
+        self.btn_steer_play.setChecked(False)
+        self.btn_drive_play.setChecked(False)
+
+    def reset_all(self):
+        self.stop_timers()
+        self._updating_ui = True
+        self.u = 0.0
+        self.dz_l = 0.0
+        self.dz_r = 0.0
+        self.wheel_deg_l = 0.0
+        self.wheel_deg_r = 0.0
+        self.front_deg_l = 0.0
+        self.front_deg_r = 0.0
+        self._last_manual_drive = 0.0
+        self.sld_steer.setValue(0)
+        self.sld_dz_l.setValue(0)
+        self.sld_dz_r.setValue(0)
+        self.sld_drive.setValue(0)
+        self.lbl_dz_l.setText("+0.0 mm")
+        self.lbl_dz_r.setText("+0.0 mm")
+        self.lbl_drive.setText("0°")
+        self._updating_ui = False
+        self.apply_state()
+        if self.asm is not None:
+            try:
+                self.asm.solve()
+            except Exception:
+                pass
+
+    def activate_native_drag(self):
+        self.stop_timers()
+        self.reset_bump()
+        if self.asm is None:
+            return
+        try:
+            self.asm.solve()
+            Gui.activateWorkbench("AssemblyWorkbench")
+            Gui.ActiveDocument.setEdit(self.asm)
+            try:
+                Gui.getMainWindow().statusBar().showMessage(
+                    "已激活 Assembly 装配模式：可直接用鼠标拖动前轮、转向节、立式舵机摆臂或后轮！"
+                )
+            except Exception:
+                pass
+        except Exception as e:
+            QtWidgets.QMessageBox.warning(self, "提示", f"激活 Assembly 模式失败：{e}")
+
+    def closeEvent(self, event):
+        self.stop_timers()
+        super().closeEvent(event)
+
+
+def launch():
+    stop_existing_panel()
+    doc = find_or_open_doc()
+    parent = None
+    try:
+        parent = Gui.getMainWindow()
+    except Exception:
+        pass
+    panel = C1ControlPanel(doc, parent)
+    Gui._c1_control_panel = panel
+    panel.show()
+    panel.raise_()
+    return panel
+
+
+if __name__ == "__main__":
+    launch()

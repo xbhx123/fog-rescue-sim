@@ -83,10 +83,13 @@ def test_scenario_seed_lock_static_override_and_physics_reset() -> None:
     assert f1.bay_numbers == f2.bay_numbers
     assert all(abs(o.vx_mps) + abs(o.vy_mps) == 0.0 for o in f1.fog_obstacles)
 
+    from backend.core.vehicle import VehicleParams
+
+    default_mass = VehicleParams().mass_kg
     eng.update_physics_params({"mass_kg": 3.5})
     assert eng.vehicle_params.mass_kg == 3.5
     eng.reset_physics_params()
-    assert eng.vehicle_params.mass_kg == 1.85
+    assert eng.vehicle_params.mass_kg == default_mass
 
     with TestClient(app) as client:
         orig_cfg = client.get("/api/scenario").json()
@@ -106,7 +109,7 @@ def test_scenario_seed_lock_static_override_and_physics_reset() -> None:
             assert sim_state.engine.vehicle_params.mass_kg == 2.9
             rp = client.post("/api/physics/reset")
             assert rp.status_code == 200
-            assert rp.json()["params"]["mass_kg"] == 1.85
+            assert rp.json()["params"]["mass_kg"] == default_mass
 
             unlocked = client.post("/api/scenario", json={"fog_seed_lock": None, "fog_obs_static": False, "time_scale": 1.0})
             assert unlocked.status_code == 200

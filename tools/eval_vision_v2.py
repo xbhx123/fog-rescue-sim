@@ -22,6 +22,7 @@ from backend.tasks import TaskService
 from backend.tasks.models import PRESETS, validate_task_plan
 from embedded.algo_linux.perception import VisionPerception
 from embedded.algo_linux.planner import AutonomousMissionPlanner
+from embedded.algo_linux.planner_v3 import VisionV3MissionPlanner
 from embedded.algo_linux.proto import TelemMsg
 
 TRACK_PATH = ROOT_DIR / "scenes" / "track_v1.json"
@@ -119,9 +120,14 @@ def run_single(
         task_service.set_preset(preset)
     eng.running = True
 
+    vision_v3 = agent_id == "algo_v3_vision"
     vision_v2 = agent_id == "algo_v2_vision"
     perc_backend = VisionPerception()
-    planner = AutonomousMissionPlanner(target_bay="4", vision_v2=vision_v2)
+    planner: AutonomousMissionPlanner | VisionV3MissionPlanner = (
+        VisionV3MissionPlanner(target_bay="4")
+        if vision_v3
+        else AutonomousMissionPlanner(target_bay="4", vision_v2=vision_v2)
+    )
 
     cur_task = task_service.current()
     hint_matrix = cur_task.get("matrix")
@@ -134,7 +140,7 @@ def run_single(
     ctrl_v = 0.0
     ctrl_steer = 0.0
     last_perc = None
-    max_steer_rad = math.radians(34.0)
+    max_steer_rad = math.radians(eng.vehicle_params.max_steer_deg)
 
     for step_idx in range(max_steps):
         sensors = eng.build_hil_sensor_dict()
@@ -175,7 +181,9 @@ def run_single(
                         "v": round(eng.vehicle.v, 3),
                         "state": planner.state,
                         "sub": (
-                            planner._inner_phase
+                            getattr(planner, "_kturn_phase", "")
+                            if planner.state == "ENTER_INNER_BRANCH"
+                            else planner._inner_phase
                             if planner.state == "INNER_LOWER_AND_AB"
                             else planner._side_phase
                             if planner.state == "SIDE_STOP"
@@ -185,6 +193,7 @@ def run_single(
                         ),
                         "pyaw": round(planner.yaw_deg, 1),
                         "pdist": round(planner.dist_m, 3),
+                        "cblue": round(perc.center_blue_row, 4),
                         "fog_lat": round(planner._fog_lat_m, 3),
                         "fog_tgt": round(planner._fog_lat_target_m, 3),
                         "lane_v": int(perc.lane_valid),
@@ -226,7 +235,7 @@ def run_single(
                 if desired_v > 0.0 and min_center < 0.14:
                     desired_v = 0.0
                 ctrl_v = _approachf(ctrl_v, desired_v, 0.05)
-                ctrl_steer = _approachf(ctrl_steer, d_steer, 0.045)
+                ctrl_steer = _approachf(ctrl_steer, d_steer, 0.077)
                 if abs(desired_v) < 1e-4 and abs(ctrl_v) < 0.03:
                     ctrl_v = 0.0
             eng.set_hil_command(ctrl_v, ctrl_steer)
@@ -290,7 +299,11 @@ def _fmt_row(r: dict[str, Any]) -> str:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--agent", default="algo_v2_vision", choices=("algo_v1_vision", "algo_v2_vision"))
+    ap.add_argument(
+        "--agent",
+        default="algo_v2_vision",
+        choices=("algo_v1_vision", "algo_v2_vision", "algo_v3_vision"),
+    )
     ap.add_argument("--presets", default="all")
     ap.add_argument("--seeds", default="101,202,303", help="comma-separated ints or fog:bay pairs")
     ap.add_argument("--fog-seed", type=int, default=None, help="override fog seed for all runs")

@@ -9,3 +9,12 @@ embedded/ctrl_rtos/build/
 .DS_Store
 .cache/
 desktop/target/
+
+# Large local binaries / caches
+orangepi/flash_work/
+3d-models/**/outputs/**/*.step
+3d-models/**/outputs/**/*.stl
+3d-models/**/outputs/**/*.FCStd
+3d-models/**/outputs/**/*.FCBak
+3d-models/**/outputs/**/*.gif
+3d-models/**/outputs/**/*.FCBak

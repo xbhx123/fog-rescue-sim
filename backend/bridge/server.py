@@ -161,7 +161,7 @@ class SimServerState:
     def sync_algo_runner(self) -> None:
         if self.project_service.is_active():
             return
-        if self.engine.agent_id in ("algo_v1_vision", "algo_v2_vision"):
+        if self.engine.agent_id in ("algo_v1_vision", "algo_v2_vision", "algo_v3_vision"):
             if self.algo_runner is not None and self.algo_runner.agent_id != self.engine.agent_id:
                 self.algo_runner.stop()
                 self.algo_runner = None
@@ -218,7 +218,7 @@ class SimServerState:
                 await asyncio.sleep(self.engine.dt_s / max(0.25, min(4.0, self.time_scale)))
             else:
                 self._broadcast_sensors()
-                if self.engine.agent_id in ("algo_v1_vision", "algo_v2_vision") and self.engine.demo_stage != self.engine.algo_v1_status:
+                if self.engine.agent_id in ("algo_v1_vision", "algo_v2_vision", "algo_v3_vision") and self.engine.demo_stage != self.engine.algo_v1_status:
                     self.engine.demo_stage = self.engine.algo_v1_status
                     self.engine.last_frame = self.engine.last_frame.model_copy(
                         update={"demo_stage": self.engine.algo_v1_status}

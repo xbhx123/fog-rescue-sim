@@ -1,4 +1,4 @@
-"""Managed in-backend dual-node launcher for 1-click UI execution of `algo_v1_vision` / `algo_v2_vision`.
+"""Managed in-backend dual-node launcher for 1-click UI execution of `algo_v1_vision` / `algo_v2_vision` / `algo_v3_vision`.
 
 Spawns the real compiled C `ctrl_rtos_sim` subprocess talking UDP to fog-rescue-sim
 and runs the exact `embedded/algo_linux` VisionPerception + AutonomousMissionPlanner
@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING, Any
 from embedded.algo_linux.hal_link import TcpLinkHAL
 from embedded.algo_linux.perception import PerceptionResult, VisionPerception, _tof_sectors
 from embedded.algo_linux.planner import AutonomousMissionPlanner
+from embedded.algo_linux.planner_v3 import VisionV3MissionPlanner
 from embedded.algo_linux.proto import MSG_TELEM, CmdMsg, ProtoParser, decode_telem, encode_cmd
 
 if TYPE_CHECKING:
@@ -105,8 +106,9 @@ class ManagedDualNodeRunner:
         agent_id: str = "algo_v1_vision",
     ) -> None:
         self.agent_id = agent_id
+        self.vision_v3 = agent_id == "algo_v3_vision"
         self.vision_v2 = agent_id == "algo_v2_vision"
-        self.label = "视觉v2" if self.vision_v2 else "视觉v1"
+        self.label = "视觉v3" if self.vision_v3 else ("视觉v2" if self.vision_v2 else "视觉v1")
         self.engine = engine
         self.fpv_broker = fpv_broker
         self.sim_udp_port = sim_udp_port
@@ -220,7 +222,11 @@ class ManagedDualNodeRunner:
 
         perc_backend = VisionPerception()
         with self._lock:
-            planner = AutonomousMissionPlanner(target_bay=self._target_bay, vision_v2=self.vision_v2)
+            planner: AutonomousMissionPlanner | VisionV3MissionPlanner = (
+                VisionV3MissionPlanner(target_bay=self._target_bay)
+                if self.vision_v3
+                else AutonomousMissionPlanner(target_bay=self._target_bay, vision_v2=self.vision_v2)
+            )
         parser = ProtoParser()
         latest_telem = None
         last_jpeg: bytes | None = None
@@ -235,7 +241,11 @@ class ManagedDualNodeRunner:
                 if self._reset_evt.is_set():
                     with self._lock:
                         self._reset_evt.clear()
-                        planner = AutonomousMissionPlanner(target_bay=self._target_bay, vision_v2=self.vision_v2)
+                        planner = (
+                            VisionV3MissionPlanner(target_bay=self._target_bay)
+                            if self.vision_v3
+                            else AutonomousMissionPlanner(target_bay=self._target_bay, vision_v2=self.vision_v2)
+                        )
                     latest_telem = None
                     last_jpeg = None
                     last_perc = None

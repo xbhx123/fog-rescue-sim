@@ -96,6 +96,8 @@ pub fn show_settings(
                         return;
                     }
                     egui::ScrollArea::vertical().id_salt("phys-scroll").max_height(430.0).show(ui, |ui| {
+                        ui.label(RichText::new("车型基线：博思威龙 C1（282.7×182×78.5 mm · 双 RS-380 · 64:14）").size(11.5).color(TEXT_SECONDARY));
+                        ui.add_space(4.0);
                         ui.columns(2, |cols| {
                             let ui = &mut cols[0];
                             flat_section(ui, "几何与质量");
@@ -103,13 +105,13 @@ pub fn show_settings(
                             slider_f64(ui, "车宽 (m)", &mut dlg.draft.width_m, 0.12..=0.40, 0.005);
                             slider_f64(ui, "轴距 (m)", &mut dlg.draft.wheelbase_m, 0.10..=0.30, 0.005);
                             slider_f64(ui, "轮距 (m)", &mut dlg.draft.track_width_m, 0.10..=0.30, 0.005);
-                            slider_f64(ui, "质量 (kg)", &mut dlg.draft.mass_kg, 0.6..=5.0, 0.05);
+                            slider_f64(ui, "质量 (kg)", &mut dlg.draft.mass_kg, 0.4..=5.0, 0.02);
                             slider_f64(ui, "最大转角 (°)", &mut dlg.draft.max_steer_deg, 15.0..=45.0, 0.5);
 
                             hairline(ui);
                             flat_section(ui, "电驱系统");
-                            slider_f64(ui, "电池电压 (V)", &mut dlg.draft.battery_v, 6.0..=24.0, 0.1);
-                            slider_f64(ui, "减速比", &mut dlg.draft.gear_ratio, 2.0..=15.0, 0.1);
+                            slider_f64(ui, "电池电压 (V)", &mut dlg.draft.battery_v, 5.0..=24.0, 0.1);
+                            slider_f64(ui, "减速比", &mut dlg.draft.gear_ratio, 2.0..=15.0, 0.05);
                             slider_f64(ui, "限流 (A)", &mut dlg.draft.max_motor_current_a, 2.0..=25.0, 0.5);
                             ui.horizontal(|ui| {
                                 ui.label(RichText::new("差速模式").size(11.5).color(TEXT_SECONDARY));

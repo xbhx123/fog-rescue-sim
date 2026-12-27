@@ -1,0 +1,43 @@
+{
+  "straight": {
+    "x": 282.7,
+    "y": 182.0,
+    "z": 78.5
+  },
+  "sweep": {
+    "x": 282.7,
+    "y": 201.46,
+    "z": 78.5
+  },
+  "bbox": {
+    "xmin": -132.0,
+    "xmax": 150.7,
+    "ymin": -100.73,
+    "ymax": 100.73,
+    "zmin": -0.0,
+    "zmax": 78.5
+  },
+  "parts": 72,
+  "bodies": 12,
+  "joints": 16,
+  "asm_solve_neutral_rc": 0,
+  "asm_solve_steer_rc": 0,
+  "asm_solve_steer_angles_deg": {
+    "knuckle_L": 28.001,
+    "knuckle_R": 21.416,
+    "front_wheel_L": 28.001,
+    "front_wheel_R": 21.416
+  },
+  "invalid": [],
+  "zero_vol": [],
+  "max_tie_rod_residual_mm": 9.9262820185686e-11,
+  "interferences": {
+    "Pinion_L_vs_SpurGear_L": 0.0,
+    "SpurGear_L_vs_Tire_RL": 0.0,
+    "SpurGear_L_vs_RearMotorPod": 0.0,
+    "Pinion_R_vs_SpurGear_R": 0.0,
+    "SpurGear_R_vs_Tire_RR": 0.0,
+    "SpurGear_R_vs_RearMotorPod": 0.0,
+    "SteeringServo_vs_ServoTower": 0.2484
+  }
+}

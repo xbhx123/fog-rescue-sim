@@ -97,6 +97,8 @@ class ProjectService:
             return recipes.builtin_algorithm(self.root_dir)
         if node_id == recipes.BUILTIN_ALGORITHM_V2_ID:
             return recipes.builtin_algorithm_v2(self.root_dir)
+        if node_id == recipes.BUILTIN_ALGORITHM_V3_ID:
+            return recipes.builtin_algorithm_v3(self.root_dir)
         return None
 
     def _summary(self, node: NodeRegistration) -> NodeSummary:
@@ -109,6 +111,7 @@ class ProjectService:
             recipes.builtin_control(self.root_dir),
             recipes.builtin_algorithm(self.root_dir),
             recipes.builtin_algorithm_v2(self.root_dir),
+            recipes.builtin_algorithm_v3(self.root_dir),
             *(self._summary(n) for n in self._nodes.values()),
         ]
         for item in items:
@@ -271,9 +274,13 @@ class ProjectService:
             self._run = run
             self.engine.running = False
             self.engine.agent_id = (
-                "algo_v2_vision"
-                if algorithm.id == recipes.BUILTIN_ALGORITHM_V2_ID
-                else "algo_v1_vision"
+                "algo_v3_vision"
+                if algorithm.id == recipes.BUILTIN_ALGORITHM_V3_ID
+                else (
+                    "algo_v2_vision"
+                    if algorithm.id == recipes.BUILTIN_ALGORITHM_V2_ID
+                    else "algo_v1_vision"
+                )
             )
             self.engine.reset()
             self.engine.algo_v1_status = "外部节点 · 启动中"

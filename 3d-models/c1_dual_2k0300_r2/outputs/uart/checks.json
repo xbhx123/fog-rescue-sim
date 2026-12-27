@@ -1,0 +1,26 @@
+{
+  "centerline_mm": 242.78,
+  "bend_radius_mm": 10,
+  "bundle_diameter_mm": 4,
+  "socket_center_xyz_mm": {
+    "A": [
+      67,
+      -33,
+      84.6
+    ],
+    "B": [
+      -54,
+      -33,
+      74.6
+    ]
+  },
+  "pose_samples": 123,
+  "screw_access_diameter_mm": 7,
+  "cable_hood_gap_mm": 4.0,
+  "errors": [],
+  "step_mm": [
+    290.4,
+    182.0,
+    141.0
+  ]
+}

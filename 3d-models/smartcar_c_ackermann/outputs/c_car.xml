@@ -1,0 +1,79 @@
+<mujoco model="smartcar_c_ackermann">
+  <compiler angle="radian" autolimits="true"/>
+  <option timestep="0.002" gravity="0 0 -9.81" integrator="implicitfast" iterations="60" ls_iterations="30"/>
+  <default>
+    <geom contype="1" conaffinity="1" condim="3" friction="0.9 0.02 0.002"/>
+  </default>
+  <asset>
+    <texture name="grid" type="2d" builtin="checker" rgb1="0.86 0.89 0.93" rgb2="0.74 0.79 0.86" width="256" height="256"/>
+    <material name="gridmat" texture="grid" texrepeat="12 12" reflectance="0.1"/>
+  </asset>
+  <worldbody>
+    <light pos="0 0 3" dir="0 0 -1" diffuse="0.9 0.9 0.9"/>
+    <geom name="floor" type="plane" size="8 8 0.1" material="gridmat" friction="0.9 0.02 0.002" condim="3"/>
+    <body name="chassis" pos="0 0 0.0471">
+      <freejoint name="root"/>
+      <inertial pos="-0.0120 0 0" mass="0.7000" diaginertia="0.00240 0.00540 0.00680"/>
+      <geom name="plate" type="box" pos="0 0 -0.0285" size="0.145 0.060 0.0015" rgba="0.15 0.17 0.20 1"/>
+      <geom name="battery" type="box" pos="-0.055 0 -0.0170" size="0.050 0.020 0.010" rgba="0.62 0.22 0.22 1"/>
+      <geom name="pcb" type="box" pos="0.090 0 0.0058" size="0.0375 0.0225 0.0008" rgba="0.10 0.45 0.24 1"/>
+      <geom name="bridge" type="box" pos="0.1300 0 0.0240" size="0.008 0.081 0.003" rgba="0.30 0.55 0.65 1" contype="0" conaffinity="0"/>
+      
+      <body name="FL_susp" pos="0.1300 0.0740 -0.0125">
+        <joint name="FL_susp" type="slide" axis="0 0 1" stiffness="1200" damping="45" range="-0.012 0.008"/>
+        <inertial pos="0 0 0" mass="0.012" diaginertia="2e-5 2e-5 2e-5"/>
+        <body name="FL_steer_hub" pos="0 0 0">
+          <joint name="FL_steer" type="hinge" axis="0 0 1" damping="0.05" armature="0.002" range="-0.6 0.6"/>
+          <inertial pos="0 0 0" mass="0.012" diaginertia="2e-5 2e-5 2e-5"/>
+          <body name="FL" pos="0 0.0160 0">
+          <joint name="FL_spin" type="hinge" axis="0 1 0" damping="0.0006" armature="0.0002"/>
+          <inertial pos="0 0 0" mass="0.0750" diaginertia="2.283e-05 3.961e-05 2.283e-05"/>
+          <geom name="FL_tire" type="cylinder" size="0.0325 0.0110" quat="0.70710678 0.70710678 0 0" mass="0" friction="0.9 0.02 0.002" condim="3"/>
+          <geom name="FL_rim" type="cylinder" size="0.0195 0.0112" quat="0.70710678 0.70710678 0 0" mass="0" contype="0" conaffinity="0" rgba="0.75 0.78 0.82 1"/>
+        </body>
+        </body>
+      </body>
+      <body name="FR_susp" pos="0.1300 -0.0740 -0.0125">
+        <joint name="FR_susp" type="slide" axis="0 0 1" stiffness="1200" damping="45" range="-0.012 0.008"/>
+        <inertial pos="0 0 0" mass="0.012" diaginertia="2e-5 2e-5 2e-5"/>
+        <body name="FR_steer_hub" pos="0 0 0">
+          <joint name="FR_steer" type="hinge" axis="0 0 1" damping="0.05" armature="0.002" range="-0.6 0.6"/>
+          <inertial pos="0 0 0" mass="0.012" diaginertia="2e-5 2e-5 2e-5"/>
+          <body name="FR" pos="0 -0.0160 0">
+          <joint name="FR_spin" type="hinge" axis="0 1 0" damping="0.0006" armature="0.0002"/>
+          <inertial pos="0 0 0" mass="0.0750" diaginertia="2.283e-05 3.961e-05 2.283e-05"/>
+          <geom name="FR_tire" type="cylinder" size="0.0325 0.0110" quat="0.70710678 0.70710678 0 0" mass="0" friction="0.9 0.02 0.002" condim="3"/>
+          <geom name="FR_rim" type="cylinder" size="0.0195 0.0112" quat="0.70710678 0.70710678 0 0" mass="0" contype="0" conaffinity="0" rgba="0.75 0.78 0.82 1"/>
+        </body>
+        </body>
+      </body>
+      
+      <body name="RL_susp" pos="-0.1300 0.0920 -0.0125">
+        <joint name="RL_susp" type="slide" axis="0 0 1" stiffness="1200" damping="45" range="-0.012 0.008"/>
+        <inertial pos="0 0 0" mass="0.012" diaginertia="2e-5 2e-5 2e-5"/>
+        <body name="RL" pos="0 0.0000 0">
+          <joint name="RL_spin" type="hinge" axis="0 1 0" damping="0.0006" armature="0.0002"/>
+          <inertial pos="0 0 0" mass="0.0850" diaginertia="2.587e-05 4.489e-05 2.587e-05"/>
+          <geom name="RL_tire" type="cylinder" size="0.0325 0.0110" quat="0.70710678 0.70710678 0 0" mass="0" friction="0.9 0.02 0.002" condim="3"/>
+          <geom name="RL_rim" type="cylinder" size="0.0195 0.0112" quat="0.70710678 0.70710678 0 0" mass="0" contype="0" conaffinity="0" rgba="0.75 0.78 0.82 1"/>
+        </body>
+      </body>
+      <body name="RR_susp" pos="-0.1300 -0.0920 -0.0125">
+        <joint name="RR_susp" type="slide" axis="0 0 1" stiffness="1200" damping="45" range="-0.012 0.008"/>
+        <inertial pos="0 0 0" mass="0.012" diaginertia="2e-5 2e-5 2e-5"/>
+        <body name="RR" pos="0 0.0000 0">
+          <joint name="RR_spin" type="hinge" axis="0 1 0" damping="0.0006" armature="0.0002"/>
+          <inertial pos="0 0 0" mass="0.0850" diaginertia="2.587e-05 4.489e-05 2.587e-05"/>
+          <geom name="RR_tire" type="cylinder" size="0.0325 0.0110" quat="0.70710678 0.70710678 0 0" mass="0" friction="0.9 0.02 0.002" condim="3"/>
+          <geom name="RR_rim" type="cylinder" size="0.0195 0.0112" quat="0.70710678 0.70710678 0 0" mass="0" contype="0" conaffinity="0" rgba="0.75 0.78 0.82 1"/>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+  <actuator>
+    <position name="steer_FL" joint="FL_steer" kp="10" kv="0.4" ctrlrange="-0.6 0.6"/>
+    <position name="steer_FR" joint="FR_steer" kp="10" kv="0.4" ctrlrange="-0.6 0.6"/>
+    <motor name="drive_RL" joint="RL_spin" gear="1" ctrlrange="-0.45 0.45"/>
+    <motor name="drive_RR" joint="RR_spin" gear="1" ctrlrange="-0.45 0.45"/>
+  </actuator>
+</mujoco>

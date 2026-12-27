@@ -1,0 +1,17 @@
+"""Batch only: build R2 in an isolated FreeCAD process."""
+import os
+import sys
+import traceback
+from pathlib import Path
+
+if os.environ.get("C1_BATCH") != "1":
+    raise RuntimeError("Run in a separate FreeCAD process with C1_BATCH=1")
+
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+try:
+    from build_r2 import build
+    build()
+except Exception:
+    traceback.print_exc(file=sys.__stderr__)
+    os._exit(1)
+os._exit(0)

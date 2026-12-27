@@ -1,0 +1,55 @@
+{
+  "accel_brake": {
+    "t_0_to_2ms": 1.7,
+    "v_max": 1.9989464429155985,
+    "brake_stop_dist_m": 0.516820160860215,
+    "brake_time_s": 0.54,
+    "max_pitch_deg": 0.18654723660957595
+  },
+  "constant_turn": {
+    "u": 0.7,
+    "v_target": 1.5,
+    "kinematic_R_mm": 868.369375490935,
+    "kinematic_inner_deg": 18.12346082492241,
+    "kinematic_outer_deg": 15.567384070029496,
+    "yaw_rate_ss_rad_s": 1.4802136928351188,
+    "v_ss_m_s": 1.3616044667946676,
+    "radius_actual_mm": 919.8702007591393,
+    "lat_accel_ss_m_s2": 2.015465575974928,
+    "vlat_ss": 0.17045797846654281,
+    "roll_ss_deg": 0.11092581851544599,
+    "max_roll_deg": 0.18257562312474984,
+    "max_lat_accel": 2.1038408166238174
+  },
+  "slalom": {
+    "v_target": 1.5,
+    "ref_amplitude_m": 0.3,
+    "ref_wavelength_m": 4.0,
+    "controller": "delta = atan(L*kappa_ref) + heading_err + atan(3.0*lat_err/v)",
+    "max_lateral_y_m": 0.2833135167503698,
+    "max_tracking_error_m": 0.11234991112291252,
+    "final_y_m": -0.1197705195703907,
+    "final_y_ref_m": -0.14676033231962246,
+    "max_roll_deg": 0.14817980787012525,
+    "max_lat_accel_m_s2": 1.9420757340017394
+  },
+  "model": {
+    "total_mass_kg": 1.092,
+    "chassis_kg": 0.7,
+    "wheel_kg": [
+      0.075,
+      0.075,
+      0.085,
+      0.085
+    ],
+    "cg_z_m": 0.045,
+    "cg_x_m": -0.012,
+    "wheelbase_m": 0.26,
+    "front_track_m": 0.18,
+    "rear_track_m": 0.184,
+    "tire_radius_m": 0.0325,
+    "friction": 0.9,
+    "max_rear_torque_Nm": 0.45,
+    "timestep_s": 0.002
+  }
+}

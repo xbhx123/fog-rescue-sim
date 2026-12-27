@@ -6,9 +6,10 @@
 
 - **桌面前端**：`desktop/` —— Rust 原生工作台（`eframe/egui` + `wgpu`），不再依赖浏览器/WebView。
 - **仿真后端**：`backend/` —— Python 物理引擎、赛道、UDP/TCP/相机桥接，以及控制端/算法端节点的构建与会话编排。
+- **车模资产与动力学**：默认集成**博思威龙 C1 (BoshiweiLong C1)** 官方重建 CAD 模型（12 刚体可动装配体，`282.7 × 182.0 × 78.5 mm`）与原厂物理参数（轴距 `200 mm`、轮距 `155 mm`、主销距 `127 mm`、偏距 `14 mm`、Ø64×27 mm 轮胎、整备质量 `0.76 kg`、双 RS-380 7.2V + `64T:14T` 外露齿轮、S-U400 舵机 + 3D 摆臂阿克曼连杆、内轮最大 `28.0°` / 等效中心 `23.79°`、`R_min = 0.4536 m`、`μ_track = 0.90`）。可通过 `~/cad-env/bin/python tools/import_boshi_c1_model.py` 从源 CAD 重新导出 `desktop/assets/boshi_c1.bin` 与 `frontend/public/models/boshi_c1.glb`。
 - **可执行节点**：`embedded/` —— 内置 `ctrl_rtos` 控制节点（C/CMake）与内置视觉算法节点（Python）。
 - **旧 Web 前端**：`frontend/` —— 保留作视觉回归对照，不再是主界面。
-- **调研资料**：`/home/xbhx123/Public/智能车_雾境驰援_仿真调研`（外部资料，不在仓库内；X-Verse/X-Guardian 仅有角色与截图级线索，尚未取得可核验协议）。
+- **调研资料**：`docs/research/` —— 赛题调研笔记、约束快照、场景样例、仿真内核、离线回放查看器与 PDF 报告（X-Verse/X-Guardian 仅有角色与截图级线索，尚未取得可核验协议）。
 
 ## 快速开始
 
@@ -95,8 +96,11 @@ backend/orchestrator/      文件夹节点登记、CMake 构建任务、双端�
 embedded/ctrl_rtos/        纯 C11 控制节点（SIM/MCU 端口）
 embedded/algo_linux/       Linux 视觉/规划算法节点
 scenes/                    constraints.json 与 track_v1.json
+recordings/                演示录像（demo_bay4 / vision_v2）
 tests/                     pytest 自动化测试（含节点编排集成测试）
-docs/                      赛道拓扑分析
+tools/                     模型导入、FPV 对照、视觉评估与录像工具
+docs/                      赛道拓扑分析；docs/research/ 为调研资料与报告；docs/references/ 为赛题规则与硬件参考文档
+3d-models/                 智能车车模 FreeCAD 工程与动力学仿真（底盘 v1–v6、博思威龙 C1、C 车模）
 frontend/                  旧 TypeScript + Three.js 工作台（仅作视觉对照）
 ```
 

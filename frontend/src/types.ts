@@ -247,6 +247,11 @@ export interface VehicleStateFrame {
   ay_mps2?: number;
   steer_fl_deg?: number;
   steer_fr_deg?: number;
+  servo_horn_deg?: number;
+  wheel_angle_fl_rad?: number;
+  wheel_angle_fr_rad?: number;
+  wheel_angle_rl_rad?: number;
+  wheel_angle_rr_rad?: number;
   motor_rpm_l?: number;
   motor_rpm_r?: number;
   motor_current_l_a?: number;

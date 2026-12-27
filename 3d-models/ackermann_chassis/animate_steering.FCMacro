@@ -1,0 +1,142 @@
+# -*- coding: utf-8 -*-
+"""FreeCAD GUI macro: animate the Ackermann steering linkage.
+
+Open outputs/ackermann_chassis.FCStd (or let this macro open it), then run this
+macro from FreeCAD (Macro -> Macros... / Execute).  Two complete steering cycles
+are played: the rack translates, the tie rods and steering knuckles follow the
+solved four-bar kinematics, and both front wheels rotate about their kingpins.
+
+The macro can be re-run to replay; the previous timer is stopped first.
+"""
+
+import math
+import os
+import sys
+
+import FreeCAD as App
+import FreeCADGui as Gui
+
+try:
+    from PySide6 import QtCore
+except ImportError:  # older FreeCAD
+    from PySide import QtCore
+
+PROJECT_DIR = "/home/xbhx123/Documents/默认项目/ackermann_chassis"
+OUT_DIR = os.path.join(PROJECT_DIR, "outputs")
+DOC_PATH = os.path.join(OUT_DIR, "ackermann_chassis.FCStd")
+
+if PROJECT_DIR not in sys.path:
+    sys.path.insert(0, PROJECT_DIR)
+
+import params as P  # noqa: E402
+
+COLORS = {
+    "ChassisPlate": (0.25, 0.34, 0.47),
+    "FrontBracket_L": (0.30, 0.55, 0.65), "FrontBracket_R": (0.30, 0.55, 0.65),
+    "RearBearing_L": (0.30, 0.55, 0.65), "RearBearing_R": (0.30, 0.55, 0.65),
+    "RearAxle": (0.72, 0.74, 0.78),
+    "Knuckle_L": (0.90, 0.45, 0.12), "Knuckle_R": (0.90, 0.45, 0.12),
+    "TieRod_L": (0.20, 0.72, 0.45), "TieRod_R": (0.20, 0.72, 0.45),
+    "Rack": (0.58, 0.61, 0.66),
+    "RackGuide_L": (0.30, 0.55, 0.65), "RackGuide_R": (0.30, 0.55, 0.65),
+    "SteeringServo": (0.12, 0.12, 0.14), "ServoShaft": (0.75, 0.75, 0.78),
+    "Pinion": (0.55, 0.58, 0.62),
+    "Tire_FL": (0.06, 0.06, 0.07), "Tire_FR": (0.06, 0.06, 0.07),
+    "Tire_RL": (0.06, 0.06, 0.07), "Tire_RR": (0.06, 0.06, 0.07),
+    "Rim_FL": (0.85, 0.85, 0.88), "Rim_FR": (0.85, 0.85, 0.88),
+    "Rim_RL": (0.85, 0.85, 0.88), "Rim_RR": (0.85, 0.85, 0.88),
+}
+
+
+def pose_to_placement(pose):
+    x, y, z, yaw = pose
+    return App.Placement(
+        App.Vector(x, y, z),
+        App.Rotation(App.Vector(0, 0, 1), math.degrees(yaw)),
+    )
+
+
+def find_document():
+    for doc in App.listDocuments().values():
+        if doc.Name == "AckermannChassis" or "AckermannChassis" in doc.Label:
+            return doc
+    return App.openDocument(DOC_PATH)
+
+
+def style_document(doc):
+    for name, col in COLORS.items():
+        obj = doc.getObject(name)
+        if obj is None or obj.ViewObject is None:
+            continue
+        try:
+            obj.ViewObject.ShapeColor = col
+            obj.ViewObject.LineColor = tuple(c * 0.6 for c in col)
+            obj.ViewObject.DisplayMode = "Flat Lines"
+            obj.ViewObject.Visible = True
+        except Exception:
+            pass
+
+
+def apply_state(doc, u):
+    poses = P.placements_for_state(u)
+    for name, pose in poses.items():
+        obj = doc.getObject(name)
+        if obj is None:
+            continue
+        obj.Placement = pose_to_placement(pose)
+    doc.recompute()
+    return P.steering_state(u)
+
+
+def run():
+    doc = find_document()
+    style_document(doc)
+    try:
+        Gui.activeDocument().activeView().viewTop()
+        Gui.activeDocument().activeView().fitAll()
+    except Exception:
+        pass
+
+    old_timer = getattr(Gui, "_ackermann_timer", None)
+    if old_timer is not None:
+        try:
+            old_timer.stop()
+        except Exception:
+            pass
+
+    # 2 cycles x 3 s at 20 fps = 120 frames
+    total_frames = 120
+    frames_per_cycle = 60
+    counter = {"i": 0}
+
+    timer = QtCore.QTimer()
+    timer.setInterval(50)  # 20 fps
+
+    def tick():
+        i = counter["i"]
+        u = math.sin(2.0 * math.pi * (i % frames_per_cycle) / frames_per_cycle)
+        st = apply_state(doc, u)
+        try:
+            Gui.getMainWindow().statusBar().showMessage(
+                "Ackermann steering: u=%+.2f  rack=%+.2f mm  inner=%.1f deg  outer=%.1f deg"
+                % (u, st["s"], abs(math.degrees(st["inner"])), abs(math.degrees(st["outer"])))
+            )
+        except Exception:
+            pass
+        counter["i"] += 1
+        if counter["i"] >= total_frames:
+            timer.stop()
+            apply_state(doc, 0.0)
+            try:
+                Gui.getMainWindow().statusBar().showMessage("Ackermann animation finished (neutral).")
+            except Exception:
+                pass
+
+    timer.timeout.connect(tick)
+    Gui._ackermann_timer = timer
+    timer.start()
+    # draw frame 0 immediately so the user sees a response even before the first tick
+    tick()
+
+
+run()

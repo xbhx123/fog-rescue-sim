@@ -1,6 +1,7 @@
 //! Offscreen wgpu renderer shared with egui's render state.
 
 pub mod atlas;
+pub mod c1_model;
 pub mod scene;
 
 use std::mem::size_of;
@@ -195,7 +196,7 @@ struct DynamicMesh {
 
 impl DynamicMesh {
     fn new(device: &wgpu::Device) -> Self {
-        let capacity = (64 * 1024, 32 * 1024);
+        let capacity = (1024 * 1024, 256 * 1024);
         Self {
             vb: dynamic_buffer(device, "dynamic vertices", capacity.0, wgpu::BufferUsages::VERTEX),
             ib: dynamic_buffer(device, "dynamic indices", capacity.1, wgpu::BufferUsages::INDEX),
@@ -890,7 +891,7 @@ impl Renderer {
                     timestamp_writes: None,
                     occlusion_query_set: None,
                 });
-                self.draw_shadow(&mut pass);
+                self.draw_shadow(&mut pass, false);
             }
             queue.submit(Some(encoder.finish()));
         }
@@ -991,7 +992,117 @@ impl Renderer {
         queue.submit(Some(encoder.finish()));
     }
 
-    fn draw_shadow<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>) {
+    /// Lightweight offscreen FPV-only render for headless closed-loop evaluation.
+    /// Skips transforming/uploading the 53k-vert global C1 car mesh and the 4x MSAA global viewport.
+    pub fn render_fpv_only(&mut self, arena: &Arena, arena_h: f32, frame: &Frame) {
+        let device = &self.rs.device;
+        let queue = &self.rs.queue;
+
+        let mut fpv_actors = scene::build_dynamic(frame, arena_h, false);
+        let (fpv_vp, fpv_eye, fog_density, fog_color) = fpv_camera(frame);
+        let billboard_mesh = scene::build_billboards(&self.billboards, arena_h, fpv_eye.to_array());
+        append_mesh(&mut fpv_actors, &billboard_mesh);
+        self.dynamic_fpv.upload(device, queue, &fpv_actors);
+
+        let fog_visible = frame.fog_enabled;
+        let sky = hex_or(arena.sky_color.as_str(), (30, 41, 59));
+        let fpv_clear = wgpu::Color {
+            r: sky[0] as f64,
+            g: sky[1] as f64,
+            b: sky[2] as f64,
+            a: 1.0,
+        };
+        let light_pos = Vec3::new(1.8, 3.8, 1.4);
+        let light_target = Vec3::new(1.6, 0.0, 1.2);
+        let key_dir = (light_pos - light_target).normalize();
+        let fill_dir = Vec3::new(1.0, 3.0, -1.5).normalize();
+        let light_view = Mat4::look_at_rh(light_pos, light_target, Vec3::Y);
+        let light_proj = Mat4::orthographic_rh(-2.2, 2.2, -2.0, 2.0, 0.5, 10.0);
+        let light_vp = light_proj * light_view;
+        let light_dir = [key_dir.x, key_dir.y, key_dir.z, 0.0];
+        let light_dir2 = [fill_dir.x, fill_dir.y, fill_dir.z, 0.0];
+
+        queue.write_buffer(
+            &self.uniforms[0],
+            0,
+            bytemuck::bytes_of(&Globals {
+                view_proj: light_vp.to_cols_array_2d(),
+                light_view_proj: light_vp.to_cols_array_2d(),
+                light_dir,
+                light_dir2,
+                fog_color: color_linear(238, 244, 248),
+                camera_pos: [0.0, 0.0, 0.0, 1.0],
+                fog: [0.0, 0.0, 0.0, 0.0],
+            }),
+        );
+        {
+            let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("fpv shadow encoder"),
+            });
+            {
+                let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: Some("fpv shadow pass"),
+                    color_attachments: &[],
+                    depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                        view: &self.shadow_view,
+                        depth_ops: Some(wgpu::Operations {
+                            load: wgpu::LoadOp::Clear(1.0),
+                            store: wgpu::StoreOp::Store,
+                        }),
+                        stencil_ops: None,
+                    }),
+                    timestamp_writes: None,
+                    occlusion_query_set: None,
+                });
+                self.draw_shadow(&mut pass, true);
+            }
+            queue.submit(Some(encoder.finish()));
+        }
+
+        queue.write_buffer(
+            &self.uniforms[1],
+            0,
+            bytemuck::bytes_of(&Globals {
+                view_proj: fpv_vp.to_cols_array_2d(),
+                light_view_proj: light_vp.to_cols_array_2d(),
+                light_dir,
+                light_dir2,
+                fog_color,
+                camera_pos: [fpv_eye.x, fpv_eye.y, fpv_eye.z, 1.0],
+                fog: [fog_density, if fog_density > 0.0 { 1.0 } else { 0.0 }, 0.0, 0.0],
+            }),
+        );
+        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+            label: Some("fpv only encoder"),
+        });
+        {
+            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("fpv viewport"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &self.fpv.view,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(fpv_clear),
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                    view: &self.fpv.depth_view,
+                    depth_ops: Some(wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(1.0),
+                        store: wgpu::StoreOp::Store,
+                    }),
+                    stencil_ops: None,
+                }),
+                timestamp_writes: None,
+                occlusion_query_set: None,
+            });
+            self.draw(&mut pass, 1, fog_visible, RenderOverlays::default());
+        }
+        queue.submit(Some(encoder.finish()));
+    }
+
+    fn draw_shadow<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>, use_fpv_dynamic: bool) {
         pass.set_pipeline(&self.shadow_pipeline);
         pass.set_bind_group(0, &self.bind_groups[0], &[]);
         pass.set_vertex_buffer(0, self.static_vb.slice(..));
@@ -1005,7 +1116,11 @@ impl Renderer {
             pass.set_index_buffer(self.qr_posts_ib.slice(..), wgpu::IndexFormat::Uint32);
             pass.draw_indexed(0..self.qr_posts_index_count, 0, 0..1);
         }
-        self.dynamic_global.draw(pass);
+        if use_fpv_dynamic {
+            self.dynamic_fpv.draw(pass);
+        } else {
+            self.dynamic_global.draw(pass);
+        }
     }
 
     fn draw<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>, swap: usize, fog_visible: bool, overlays: RenderOverlays) {

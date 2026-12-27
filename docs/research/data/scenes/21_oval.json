@@ -1,0 +1,155 @@
+{
+  "schema_version": "1.0.0",
+  "scene_id": "21_oval_baseline",
+  "title": "第 21 届人工智能模型组 5×4 m 示例环道",
+  "coordinate_frame": {
+    "origin": "bottom_left_of_core_arena",
+    "axes": "+x right, +y up",
+    "unit": "m"
+  },
+  "arena": {
+    "core_width_m": 5.0,
+    "core_height_m": 4.0,
+    "white_cloth_width_m": 5.5,
+    "white_cloth_height_m": 4.5,
+    "outer_space_min_m": [
+      8.0,
+      7.0
+    ],
+    "sources": [
+      "M03",
+      "M06",
+      "H02",
+      "F01"
+    ]
+  },
+  "track": {
+    "shape": "stadium_oval",
+    "center_left_m": [
+      1.7,
+      2.0
+    ],
+    "center_right_m": [
+      3.3,
+      2.0
+    ],
+    "straight_length_m": 1.6,
+    "radius_inner_m": 1.1,
+    "radius_center_m": 1.3,
+    "radius_outer_m": 1.5,
+    "road_width_m": 0.4,
+    "margin_left_right_m": 0.2,
+    "margin_top_bottom_m": 0.5,
+    "closed_centerline_length_m": 11.368141,
+    "sample_csv": "data/samples/21_oval.csv",
+    "sample_count": 1139,
+    "sources": [
+      "F01"
+    ]
+  },
+  "historical_feb_checkers": {
+    "status": "rule_written_historical",
+    "note": "仅用于第 21 届 2 月版裁判回归测试，不可用于第 22 届。",
+    "arch_finish": {
+      "id": "arch_finish",
+      "x_m": 2.5,
+      "y_m": 0.7,
+      "normal": [
+        1.0,
+        0.0
+      ],
+      "half_width_m": 0.28
+    },
+    "hidden_gates": [
+      {
+        "id": "gate_1",
+        "x_m": 3.3,
+        "y_m": 0.7,
+        "normal": [
+          1.0,
+          0.0
+        ],
+        "half_width_m": 0.28
+      },
+      {
+        "id": "gate_2",
+        "x_m": 4.6,
+        "y_m": 2.0,
+        "normal": [
+          0.0,
+          1.0
+        ],
+        "half_width_m": 0.28
+      },
+      {
+        "id": "gate_3",
+        "x_m": 3.3,
+        "y_m": 3.3,
+        "normal": [
+          -1.0,
+          0.0
+        ],
+        "half_width_m": 0.28
+      },
+      {
+        "id": "gate_4",
+        "x_m": 1.7,
+        "y_m": 3.3,
+        "normal": [
+          -1.0,
+          0.0
+        ],
+        "half_width_m": 0.28
+      },
+      {
+        "id": "gate_5",
+        "x_m": 0.4,
+        "y_m": 2.0,
+        "normal": [
+          0.0,
+          -1.0
+        ],
+        "half_width_m": 0.28
+      },
+      {
+        "id": "gate_6",
+        "x_m": 1.7,
+        "y_m": 0.7,
+        "normal": [
+          1.0,
+          0.0
+        ],
+        "half_width_m": 0.28
+      }
+    ],
+    "sample_coins": [
+      {
+        "id": "coin_1",
+        "x_m": 3.95,
+        "y_m": 0.87,
+        "radius_m": 0.14
+      },
+      {
+        "id": "coin_2",
+        "x_m": 4.43,
+        "y_m": 2.65,
+        "radius_m": 0.14
+      },
+      {
+        "id": "coin_3",
+        "x_m": 2.5,
+        "y_m": 3.3,
+        "radius_m": 0.14
+      },
+      {
+        "id": "coin_4",
+        "x_m": 0.57,
+        "y_m": 1.35,
+        "radius_m": 0.14
+      }
+    ],
+    "sources": [
+      "M03"
+    ]
+  }
+}

@@ -1,0 +1,3 @@
+.render/
+*.FCBak
+__pycache__/

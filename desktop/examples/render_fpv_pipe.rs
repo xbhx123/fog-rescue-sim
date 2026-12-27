@@ -210,16 +210,20 @@ async fn main() -> anyhow::Result<()> {
             .map(RenderOverlays::from)
             .unwrap_or_default();
 
-        renderer.render_with_options(
-            cur_global_size,
-            mode,
-            &camera,
-            &top_state,
-            overlays,
-            arena,
-            arena_h,
-            Some(&req.frame),
-        );
+        if req.capture_global {
+            renderer.render_with_options(
+                cur_global_size,
+                mode,
+                &camera,
+                &top_state,
+                overlays,
+                arena,
+                arena_h,
+                Some(&req.frame),
+            );
+        } else {
+            renderer.render_fpv_only(arena, arena_h, &req.frame);
+        }
         let jpeg = renderer
             .capture_fpv_upload_jpeg(req.frame.fog_enabled, req.frame.fog_alpha as f32)
             .ok_or_else(|| anyhow::anyhow!("failed to read back FPV JPEG"))?;

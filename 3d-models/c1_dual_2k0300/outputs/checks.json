@@ -1,0 +1,59 @@
+{
+  "solver": 0,
+  "joints": 16,
+  "bodies": 12,
+  "features": 140,
+  "added": 68,
+  "clearance_objects": 5,
+  "static_boolean_pairs": 241,
+  "straight_mm": [
+    290.4,
+    182.0,
+    142.0
+  ],
+  "sweep_xy_mm": [
+    290.4,
+    202.458
+  ],
+  "sweep_xyz_bounds_mm": [
+    -132.0,
+    -101.229,
+    -4.5,
+    158.4,
+    101.229,
+    142.0
+  ],
+  "nominal_top_mm": 142.0,
+  "marker_top_mm": 142.0,
+  "projected_limit_mm": 300.0,
+  "height_limit_mm": 150.0,
+  "marker_limit_mm": 150.0,
+  "steering_bump_samples": 123,
+  "moving_boolean_pairs": 1476,
+  "max_rod_closure_mm": 9.9262820185686e-11,
+  "uniform_lift_4p5_top_mm": 146.5,
+  "optics": {
+    "nominal_distance_mm": 52.0,
+    "min_hv_deg": [
+      93.21,
+      61.6
+    ]
+  },
+  "errors": [],
+  "reopened_neutral_deg": [
+    0.0,
+    0.0
+  ],
+  "reopened_full_left_deg": [
+    28.0006,
+    21.4165
+  ],
+  "step_straight_mm": [
+    290.4,
+    182.0,
+    142.0
+  ],
+  "step_solids": 542,
+  "carrier_volume_mm3": 14771.286,
+  "step_styled_items": 542
+}

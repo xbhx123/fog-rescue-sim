@@ -1,6 +1,7 @@
-"""4-wheel Ackermann + dual rear BLDC motor + dynamic load transfer + Pacejka friction model.
+"""4-wheel BoshiweiLong C1 Ackermann + dual RS-380 motor + dynamic load transfer + Pacejka model.
 
-Sized for a 30x30 cm competition smart car (<= 0.30 x 0.30 x 0.15 m).
+Geometry, 3D pendulum-horn steering linkage, 64T:14T drivetrain, and mass properties
+match the reconstructed official BoshiweiLong C1 CAD model (282.7 x 182.0 x 78.5 mm).
 """
 
 from __future__ import annotations
@@ -14,53 +15,150 @@ from backend.schema.coords import wrap_angle
 G_MPS2 = 9.81
 AIR_DENSITY = 1.225
 
+# Exact BoshiweiLong C1 CAD steering linkage constants (mm, radians) from params_c1.py
+C1_WHEELBASE_MM = 200.0
+C1_HALF_TRACK_MM = 77.5
+C1_X_KINGPIN_MM = 100.0
+C1_Y_KINGPIN_MM = 63.5
+C1_X_HORN_MM = 103.5
+C1_Z_SERVO_SHAFT_MM = 51.8
+C1_HORN_R_MM = 26.8
+C1_SAVER_DY_MM = 8.0
+C1_ARM_X_MM = 11.0
+C1_ARM_Y_MM = 7.164
+C1_Z_TIE_MM = 25.0
+C1_PHI_MAX_RAD = math.radians(11.435)
+C1_MAX_INNER_DEG = 28.00
+C1_MAX_CENTER_STEER_DEG = math.degrees(
+    math.atan(C1_WHEELBASE_MM / (C1_HALF_TRACK_MM + C1_WHEELBASE_MM / math.tan(math.radians(C1_MAX_INNER_DEG))))
+)
+C1_TIE_ROD_LEN_MM = math.sqrt(
+    ((C1_X_KINGPIN_MM - C1_ARM_X_MM) - C1_X_HORN_MM) ** 2
+    + ((C1_Y_KINGPIN_MM - C1_ARM_Y_MM) - C1_SAVER_DY_MM) ** 2
+    + (C1_Z_TIE_MM - (C1_Z_SERVO_SHAFT_MM - C1_HORN_R_MM)) ** 2
+)
+
 
 def _clamp(val: float, lo: float, hi: float) -> float:
     return lo if val < lo else (hi if val > hi else val)
 
 
+def _c1_horn_ball_world(side: int, phi: float) -> tuple[float, float, float]:
+    c, s = math.cos(phi), math.sin(phi)
+    py = (side * C1_SAVER_DY_MM) * c + C1_HORN_R_MM * s
+    pz = C1_Z_SERVO_SHAFT_MM + (side * C1_SAVER_DY_MM) * s - C1_HORN_R_MM * c
+    return (C1_X_HORN_MM, py, pz)
+
+
+def _c1_arm_ball_world(side: int, theta: float) -> tuple[float, float, float]:
+    ct, st = math.cos(theta), math.sin(theta)
+    vx, vy = -C1_ARM_X_MM, -side * C1_ARM_Y_MM
+    bx = C1_X_KINGPIN_MM + vx * ct - vy * st
+    by = side * C1_Y_KINGPIN_MM + vx * st + vy * ct
+    return (bx, by, C1_Z_TIE_MM)
+
+
+def _c1_tie_residual(side: int, theta: float, phi: float) -> float:
+    px, py, pz = _c1_horn_ball_world(side, phi)
+    bx, by, bz = _c1_arm_ball_world(side, theta)
+    return math.sqrt((bx - px) ** 2 + (by - py) ** 2 + (bz - pz) ** 2) - C1_TIE_ROD_LEN_MM
+
+
+def _c1_solve_theta(side: int, phi: float) -> float:
+    """Solve knuckle yaw angle theta for horn roll phi along the physical branch."""
+    theta = 0.0
+    h = 1e-5
+    steps = 8
+    for k in range(1, steps + 1):
+        p = phi * k / steps
+        for _ in range(12):
+            f = _c1_tie_residual(side, theta, p)
+            if abs(f) < 1e-10:
+                break
+            d = (_c1_tie_residual(side, theta + h, p) - f) / h
+            if abs(d) < 1e-7:
+                break
+            theta += _clamp(-f / d, -0.08, 0.08)
+    return theta
+
+
+def c1_solve_linkage_from_center(center_steer: float) -> tuple[float, float, float]:
+    """Solve exact Boshi C1 3D linkage (steer_fl_rad, steer_fr_rad, horn_phi_rad).
+
+    Positive center_steer turns LEFT (CCW): FL is inner (> FR > 0) and horn phi < 0.
+    """
+    if abs(center_steer) < 1e-7:
+        return 0.0, 0.0, 0.0
+    sign = 1.0 if center_steer >= 0.0 else -1.0
+    max_inner = math.radians(C1_MAX_INNER_DEG)
+    t = math.tan(_clamp(abs(center_steer), 0.0, math.radians(60.0)))
+    denom = 1.0 - (C1_HALF_TRACK_MM / C1_WHEELBASE_MM) * t
+    theta_in = max_inner if denom <= 0.05 else _clamp(math.atan(t / denom), 0.0, max_inner)
+
+    # Continuation from (theta=0, phi=0) along the physical branch (phi <= 0)
+    phi = 0.0
+    h = 1e-5
+    steps = 8
+    for k in range(1, steps + 1):
+        th = theta_in * k / steps
+        for _ in range(12):
+            f = _c1_tie_residual(+1, th, phi)
+            if abs(f) < 1e-10:
+                break
+            d = (_c1_tie_residual(+1, th, phi + h) - f) / h
+            if abs(d) < 1e-7:
+                break
+            phi = _clamp(phi + _clamp(-f / d, -0.05, 0.05), -C1_PHI_MAX_RAD, 0.0)
+
+    theta_in_actual = _c1_solve_theta(+1, phi)
+    theta_out = _c1_solve_theta(-1, phi)
+    if sign > 0.0:
+        return theta_in_actual, theta_out, phi
+    return -theta_out, -theta_in_actual, -phi
+
+
 @dataclass
 class VehicleParams:
-    # --- 30x30 cm competition vehicle geometry (<= 0.30 x 0.30 x 0.15 m) ---
-    length_m: float = 0.290
-    width_m: float = 0.220
-    height_m: float = 0.145
-    wheelbase_m: float = 0.190          # L
-    track_width_m: float = 0.186        # T (center-to-center; ~0.218 m outer with 32 mm tires)
-    front_overhang_m: float = 0.050
-    rear_overhang_m: float = 0.050
-    wheel_radius_m: float = 0.030       # r_w (60 mm dia competition wheel)
-    cg_from_rear_m: float = 0.090       # l_r (slight rear bias from dual rear BLDC motors)
-    cg_height_m: float = 0.048          # h_cg
+    # --- BoshiweiLong C1 official CAD geometry (282.7 x 182.0 x 78.5 mm) ---
+    length_m: float = 0.2827
+    width_m: float = 0.1820
+    height_m: float = 0.0785
+    wheelbase_m: float = 0.200          # L
+    track_width_m: float = 0.155        # T (center-to-center; 0.182 m outer with 27 mm tires)
+    front_overhang_m: float = 0.0507
+    rear_overhang_m: float = 0.0320
+    wheel_radius_m: float = 0.032       # r_w (64 mm dia tire)
+    cg_from_rear_m: float = 0.090       # l_r (CG_X = -0.010 m from chassis center)
+    cg_height_m: float = 0.038          # h_cg
 
-    # --- Mass & inertia ---
-    mass_kg: float = 1.85
-    yaw_inertia_kgm2: float = 0.0185    # I_z
-    wheel_inertia_kgm2: float = 1.8e-4  # I_w (wheel + reflected rotor inertia)
-    front_roll_stiffness_ratio: float = 0.48
+    # --- Mass & inertia (from dynamics_c1.py) ---
+    mass_kg: float = 0.76
+    yaw_inertia_kgm2: float = 0.0058    # I_z
+    wheel_inertia_kgm2: float = 5.0e-5  # I_w (wheel + reflected rotor inertia)
+    front_roll_stiffness_ratio: float = 0.35
 
-    # --- Steering servo & Ackermann limits ---
-    max_steer_deg: float = 34.0         # equiv. bicycle center steer -> R_min = 0.282 m < 0.30 m
-    max_inner_wheel_steer_deg: float = 42.0
-    max_steer_rate_deg_s: float = 240.0
-    steer_tau_s: float = 0.040
+    # --- Stock Boshi C1 S-U400 servo & 3D pendulum-horn Ackermann limits ---
+    max_steer_deg: float = 23.79        # equiv. bicycle center steer -> R_min = 0.4536 m
+    max_inner_wheel_steer_deg: float = 28.00
+    max_steer_rate_deg_s: float = 441.0 # S-U400: 0.13 s / 60 deg (~7.7 rad/s)
+    steer_tau_s: float = 0.028
 
-    # --- Dual rear BLDC powertrain & ESC ---
-    battery_v: float = 11.1             # 3S LiPo
-    gear_ratio: float = 5.5
+    # --- Dual RS-380 brushed powertrain (7.2 V, 64T:14T external gears = 4.5714:1) ---
+    battery_v: float = 7.2
+    gear_ratio: float = 64.0 / 14.0
     drivetrain_eff: float = 0.90
-    motor_kt_nm_per_a: float = 0.011    # K_t = K_e (~870 KV equivalent)
-    motor_r_ohm: float = 0.45
-    max_motor_current_a: float = 8.0
-    motor_viscous_nm_s: float = 1.5e-4
+    motor_kt_nm_per_a: float = 0.004584
+    motor_r_ohm: float = 0.48
+    max_motor_current_a: float = 15.0
+    motor_viscous_nm_s: float = 1.0e-4
     max_speed_mps: float = 2.20
     max_reverse_mps: float = 0.80
-    esc_kp: float = 0.035
-    esc_ki: float = 0.08
+    esc_kp: float = 0.055
+    esc_ki: float = 0.16
     diff_mode: str = "ackermann_ediff"  # "ackermann_ediff" | "locked" | "open"
 
     # --- Tire Pacejka & surface friction / rolling resistance ---
-    mu_track: float = 0.85              # indoor white PVC/banner track
+    mu_track: float = 0.90              # Boshi C1 rubber tire on indoor PVC track
     mu_offroad: float = 0.72            # blue arena mat
     mu_bumpy: float = 0.58              # waffle bumpy mat
     mu_mound: float = 0.78              # low dome mound
@@ -72,7 +170,7 @@ class VehicleParams:
     tire_c_lat: float = 1.35
     tire_b_lon: float = 10.0
     tire_c_lon: float = 1.50
-    aero_cda: float = 0.018
+    aero_cda: float = 0.014
     physics_substeps: int = 6           # 300 Hz internal integration per 50 Hz engine step
 
     def derived_specs(self) -> dict[str, Any]:
@@ -141,6 +239,11 @@ class AckermannVehicle:
     body_pitch_dyn_deg: float = 0.0
     body_roll_dyn_deg: float = 0.0
     wheel_speed_mps: float = 0.0
+    servo_horn_deg: float = 0.0
+    wheel_angle_fl_rad: float = 0.0
+    wheel_angle_fr_rad: float = 0.0
+    wheel_angle_rl_rad: float = 0.0
+    wheel_angle_rr_rad: float = 0.0
 
     def __post_init__(self) -> None:
         r_w = max(1e-4, self.params.wheel_radius_m)
@@ -158,17 +261,34 @@ class AckermannVehicle:
         self.wheel_fz_n = (fzf_h, fzf_h, fzr_h, fzr_h)
 
     def ackermann_wheel_angles(self, center_steer: float) -> tuple[float, float]:
-        """Compute exact inner/outer Ackermann front wheel angles (FL, FR) in radians."""
+        """Compute front wheel angles (FL, FR) in radians and update servo_horn_deg."""
         p = self.params
-        max_inner = math.radians(p.max_inner_wheel_steer_deg)
         if abs(center_steer) < 1e-6:
+            self.servo_horn_deg = 0.0
             return 0.0, 0.0
+        # Use exact reconstructed Boshi C1 3D pendulum-horn linkage under stock C1 geometry
+        if (
+            abs(p.wheelbase_m - 0.200) < 1e-4
+            and abs(p.track_width_m - 0.155) < 1e-4
+            and abs(p.max_inner_wheel_steer_deg - C1_MAX_INNER_DEG) < 0.15
+            and abs(center_steer) <= math.radians(23.80)
+        ):
+            d_fl, d_fr, phi = c1_solve_linkage_from_center(center_steer)
+            self.servo_horn_deg = math.degrees(phi)
+            return d_fl, d_fr
+        max_inner = math.radians(p.max_inner_wheel_steer_deg)
         t = math.tan(_clamp(center_steer, -math.radians(80.0), math.radians(80.0)))
         half_t_over_l = (0.5 * p.track_width_m) / max(1e-4, p.wheelbase_m)
         denom_fl = 1.0 - half_t_over_l * t
         denom_fr = 1.0 + half_t_over_l * t
         d_fl = math.copysign(max_inner, t) if denom_fl <= 0.05 else math.atan(t / denom_fl)
         d_fr = math.copysign(max_inner, t) if denom_fr <= 0.05 else math.atan(t / denom_fr)
+        max_s = max(1e-4, math.radians(p.max_steer_deg))
+        self.servo_horn_deg = _clamp(
+            -(center_steer / max_s) * math.degrees(C1_PHI_MAX_RAD),
+            -15.0,
+            15.0,
+        )
         return _clamp(d_fl, -max_inner, max_inner), _clamp(d_fr, -max_inner, max_inner)
 
     def step(
@@ -346,6 +466,7 @@ class AckermannVehicle:
             denom_k_rear = [0.18, 0.18]
             f_lim_rear = [0.0, 0.0]
             sat_rear = [1.0, 1.0]
+            v_wx_front = [0.0, 0.0]
 
             for idx in range(4):
                 xi, yi = wheel_positions[idx]
@@ -359,6 +480,8 @@ class AckermannVehicle:
                 cd, sd = math.cos(delta), math.sin(delta)
                 v_wx = v_hx * cd + v_hy * sd
                 v_wy = -v_hx * sd + v_hy * cd
+                if idx < 2:
+                    v_wx_front[idx] = v_wx
 
                 # Lateral slip angle (smoothly regularized at low speed)
                 v_reg = max(abs(v_wx), 0.18)
@@ -497,6 +620,14 @@ class AckermannVehicle:
             self.y += (v_rx * sm + v_ry * cm) * h
             self.yaw = wrap_angle(self.yaw + self.yaw_rate * h)
 
+            # Integrate rolling angles; wrap rear mod 14*2*pi to keep 64:14 pinion phasing exact
+            rear_mod = 14.0 * 2.0 * math.pi
+            front_mod = 2.0 * math.pi
+            self.wheel_angle_rl_rad = (self.wheel_angle_rl_rad + self.omega_rl * h) % rear_mod
+            self.wheel_angle_rr_rad = (self.wheel_angle_rr_rad + self.omega_rr * h) % rear_mod
+            self.wheel_angle_fl_rad = (self.wheel_angle_fl_rad + (v_wx_front[0] / r_w) * h) % front_mod
+            self.wheel_angle_fr_rad = (self.wheel_angle_fr_rad + (v_wx_front[1] / r_w) * h) % front_mod
+
             # Filtered chassis accelerations (in body frame, for load transfer & pitch/roll)
             ax_inst = (sum_fx - f_aero - f_grade) / m
             ay_inst = sum_fy / m
@@ -511,8 +642,8 @@ class AckermannVehicle:
             self.slip_angle_deg = math.degrees(math.atan2(self.vy, max(0.05, abs(self.vx))))
         else:
             self.slip_angle_deg = 0.0
-        self.body_pitch_dyn_deg = _clamp(-self.ax * 0.45, -2.5, 2.5)
-        self.body_roll_dyn_deg = _clamp(self.ay * 0.65, -3.5, 3.5)
+        self.body_pitch_dyn_deg = _clamp(-self.ax * 0.14, -2.0, 2.0)
+        self.body_roll_dyn_deg = _clamp(self.ay * 0.16, -2.5, 2.5)
         return self.yaw_rate
 
     def obb_corners(self) -> list[tuple[float, float]]:

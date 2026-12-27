@@ -1,0 +1,548 @@
+{
+  "total_g": 2079.0,
+  "by_category_g": {
+    "电子/标准件": 911.0,
+    "6061-T6 铝板 3 mm": 325.7,
+    "PETG/PA-CF 打印": 471.5,
+    "钢": 28.4,
+    "FR4/G10 板 2.5 mm": 106.5,
+    "TPU 95A 打印": 18.7,
+    "橡胶轮胎": 217.2
+  },
+  "items": [
+    {
+      "category": "电子/标准件",
+      "name": "Battery_Ref",
+      "mass_g": 165.0,
+      "method": "规格估算"
+    },
+    {
+      "category": "6061-T6 铝板 3 mm",
+      "name": "ChassisPlate",
+      "mass_g": 325.7,
+      "method": "120.6 cm³ CAD 体积×密度"
+    },
+    {
+      "category": "PETG/PA-CF 打印",
+      "name": "DeckPost_F1",
+      "mass_g": 3.3,
+      "method": "2.6 cm³ CAD 体积×密度"
+    },
+    {
+      "category": "PETG/PA-CF 打印",
+      "name": "DeckPost_F2",
+      "mass_g": 3.3,
+      "method": "2.6 cm³ CAD 体积×密度"
+    },
+    {
+      "category": "PETG/PA-CF 打印",
+      "name": "DeckPost_F3",
+      "mass_g": 3.3,
+      "method": "2.6 cm³ CAD 体积×密度"
+    },
+    {
+      "category": "PETG/PA-CF 打印",
+      "name": "DeckPost_F4",
+      "mass_g": 3.3,
+      "method": "2.6 cm³ CAD 体积×密度"
+    },
+    {
+      "category": "PETG/PA-CF 打印",
+      "name": "DeckPost_R1",
+      "mass_g": 6.1,
+      "method": "4.8 cm³ CAD 体积×密度"
+    },
+    {
+      "category": "PETG/PA-CF 打印",
+      "name": "DeckPost_R2",
+      "mass_g": 6.1,
+      "method": "4.8 cm³ CAD 体积×密度"
+    },
+    {
+      "category": "PETG/PA-CF 打印",
+      "name": "DeckPost_R3",
+      "mass_g": 6.1,
+      "method": "4.8 cm³ CAD 体积×密度"
+    },
+    {
+      "category": "PETG/PA-CF 打印",
+      "name": "DeckPost_R4",
+      "mass_g": 6.1,
+      "method": "4.8 cm³ CAD 体积×密度"
+    },
+    {
+      "category": "钢",
+      "name": "Dogbone_L",
+      "mass_g": 3.0,
+      "method": "0.4 cm³ CAD 体积×密度"
+    },
+    {
+      "category": "钢",
+      "name": "Dogbone_R",
+      "mass_g": 3.0,
+      "method": "0.4 cm³ CAD 体积×密度"
+    },
+    {
+      "category": "钢",
+      "name": "DriveCup_L",
+      "mass_g": 9.6,
+      "method": "1.2 cm³ CAD 体积×密度"
+    },
+    {
+      "category": "钢",
+      "name": "DriveCup_R",
+      "mass_g": 9.6,
+      "method": "1.2 cm³ CAD 体积×密度"
+    },
+    {
+      "category": "电子/标准件",
+      "name": "ESCFan_Ref",
+      "mass_g": 35.0,
+      "method": "规格估算"
+    },
+    {
+      "category": "电子/标准件",
+      "name": "ESCMotorL_Ref",
+      "mass_g": 50.0,
+      "method": "规格估算"
+    },
+    {
+      "category": "电子/标准件",
+      "name": "ESCMotorR_Ref",
+      "mass_g": 50.0,
+      "method": "规格估算"
+    },
+    {
+      "category": "PETG/PA-CF 打印",
+      "name": "FanDuct",
+      "mass_g": 61.4,
+      "method": "48.4 cm³ CAD 体积×密度"
+    },
+    {
+      "category": "PETG/PA-CF 打印",
+      "name": "FanRotor",
+      "mass_g": 22.9,
+      "method": "18.0 cm³ CAD 体积×密度"
+    },
+    {
+      "category": "PETG/PA-CF 打印",
+      "name": "FanStator",
+      "mass_g": 8.3,
+      "method": "6.6 cm³ CAD 体积×密度"
+    },
+    {
+      "category": "FR4/G10 板 2.5 mm",
+      "name": "FrontDeck",
+      "mass_g": 48.1,
+      "method": "26.0 cm³ CAD 体积×密度"
+    },
+    {
+      "category": "PETG/PA-CF 打印",
+      "name": "FrontTower_L",
+      "mass_g": 26.4,
+      "method": "20.8 cm³ CAD 体积×密度"
+    },
+    {
+      "category": "PETG/PA-CF 打印",
+      "name": "FrontTower_R",
+      "mass_g": 26.4,
+      "method": "20.8 cm³ CAD 体积×密度"
+    },
+    {
+      "category": "PETG/PA-CF 打印",
+      "name": "Knuckle_L",
+      "mass_g": 6.3,
+      "method": "5.0 cm³ CAD 体积×密度"
+    },
+    {
+      "category": "PETG/PA-CF 打印",
+      "name": "Knuckle_R",
+      "mass_g": 6.3,
+      "method": "5.0 cm³ CAD 体积×密度"
+    },
+    {
+      "category": "PETG/PA-CF 打印",
+      "name": "LowerMount_FL_1",
+      "mass_g": 1.4,
+      "method": "1.1 cm³ CAD 体积×密度"
+    },
+    {
+      "category": "PETG/PA-CF 打印",
+      "name": "LowerMount_FL_2",
+      "mass_g": 1.4,
+      "method": "1.1 cm³ CAD 体积×密度"
+    },
+    {
+      "category": "PETG/PA-CF 打印",
+      "name": "LowerMount_FR_1",
+      "mass_g": 1.4,
+      "method": "1.1 cm³ CAD 体积×密度"
+    },
+    {
+      "category": "PETG/PA-CF 打印",
+      "name": "LowerMount_FR_2",
+      "mass_g": 1.4,
+      "method": "1.1 cm³ CAD 体积×密度"
+    },
+    {
+      "category": "PETG/PA-CF 打印",
+      "name": "LowerMount_RL_1",
+      "mass_g": 1.4,
+      "method": "1.1 cm³ CAD 体积×密度"
+    },
+    {
+      "category": "PETG/PA-CF 打印",
+      "name": "LowerMount_RL_2",
+      "mass_g": 1.4,
+      "method": "1.1 cm³ CAD 体积×密度"
+    },
+    {
+      "category": "PETG/PA-CF 打印",
+      "name": "LowerMount_RR_1",
+      "mass_g": 1.4,
+      "method": "1.1 cm³ CAD 体积×密度"
+    },
+    {
+      "category": "PETG/PA-CF 打印",
+      "name": "LowerMount_RR_2",
+      "mass_g": 1.4,
+      "method": "1.1 cm³ CAD 体积×密度"
+    },
+    {
+      "category": "PETG/PA-CF 打印",
+      "name": "MotorPlate_L",
+      "mass_g": 15.2,
+      "method": "12.0 cm³ CAD 体积×密度"
+    },
+    {
+      "category": "PETG/PA-CF 打印",
+      "name": "MotorPlate_R",
+      "mass_g": 15.2,
+      "method": "12.0 cm³ CAD 体积×密度"
+    },
+    {
+      "category": "电子/标准件",
+      "name": "Motor_L",
+      "mass_g": 170.0,
+      "method": "规格估算"
+    },
+    {
+      "category": "电子/标准件",
+      "name": "Motor_R",
+      "mass_g": 170.0,
+      "method": "规格估算"
+    },
+    {
+      "category": "电子/标准件",
+      "name": "PCBStandoff_1",
+      "mass_g": 1.5,
+      "method": "规格估算"
+    },
+    {
+      "category": "电子/标准件",
+      "name": "PCBStandoff_2",
+      "mass_g": 1.5,
+      "method": "规格估算"
+    },
+    {
+      "category": "电子/标准件",
+      "name": "PCBStandoff_3",
+      "mass_g": 1.5,
+      "method": "规格估算"
+    },
+    {
+      "category": "电子/标准件",
+      "name": "PCBStandoff_4",
+      "mass_g": 1.5,
+      "method": "规格估算"
+    },
+    {
+      "category": "电子/标准件",
+      "name": "PCB_Ref",
+      "mass_g": 45.0,
+      "method": "规格估算"
+    },
+    {
+      "category": "PETG/PA-CF 打印",
+      "name": "Pinion",
+      "mass_g": 3.1,
+      "method": "2.4 cm³ CAD 体积×密度"
+    },
+    {
+      "category": "PETG/PA-CF 打印",
+      "name": "PinionGear_L",
+      "mass_g": 0.3,
+      "method": "0.2 cm³ CAD 体积×密度"
+    },
+    {
+      "category": "PETG/PA-CF 打印",
+      "name": "PinionGear_R",
+      "mass_g": 0.3,
+      "method": "0.2 cm³ CAD 体积×密度"
+    },
+    {
+      "category": "PETG/PA-CF 打印",
+      "name": "Rack",
+      "mass_g": 8.9,
+      "method": "7.0 cm³ CAD 体积×密度"
+    },
+    {
+      "category": "PETG/PA-CF 打印",
+      "name": "RackGuide_L",
+      "mass_g": 2.7,
+      "method": "2.2 cm³ CAD 体积×密度"
+    },
+    {
+      "category": "PETG/PA-CF 打印",
+      "name": "RackGuide_R",
+      "mass_g": 2.7,
+      "method": "2.2 cm³ CAD 体积×密度"
+    },
+    {
+      "category": "FR4/G10 板 2.5 mm",
+      "name": "RearDeck",
+      "mass_g": 58.4,
+      "method": "31.6 cm³ CAD 体积×密度"
+    },
+    {
+      "category": "PETG/PA-CF 打印",
+      "name": "RearTower_L",
+      "mass_g": 28.5,
+      "method": "22.5 cm³ CAD 体积×密度"
+    },
+    {
+      "category": "PETG/PA-CF 打印",
+      "name": "RearTower_R",
+      "mass_g": 28.5,
+      "method": "22.5 cm³ CAD 体积×密度"
+    },
+    {
+      "category": "PETG/PA-CF 打印",
+      "name": "RearUpright_L",
+      "mass_g": 6.5,
+      "method": "5.1 cm³ CAD 体积×密度"
+    },
+    {
+      "category": "PETG/PA-CF 打印",
+      "name": "RearUpright_R",
+      "mass_g": 6.5,
+      "method": "5.1 cm³ CAD 体积×密度"
+    },
+    {
+      "category": "PETG/PA-CF 打印",
+      "name": "Rim_FL",
+      "mass_g": 25.9,
+      "method": "20.4 cm³ CAD 体积×密度"
+    },
+    {
+      "category": "PETG/PA-CF 打印",
+      "name": "Rim_FR",
+      "mass_g": 25.9,
+      "method": "20.4 cm³ CAD 体积×密度"
+    },
+    {
+      "category": "PETG/PA-CF 打印",
+      "name": "Rim_RL",
+      "mass_g": 25.9,
+      "method": "20.4 cm³ CAD 体积×密度"
+    },
+    {
+      "category": "PETG/PA-CF 打印",
+      "name": "Rim_RR",
+      "mass_g": 25.9,
+      "method": "20.4 cm³ CAD 体积×密度"
+    },
+    {
+      "category": "钢",
+      "name": "ServoShaft",
+      "mass_g": 3.3,
+      "method": "0.4 cm³ CAD 体积×密度"
+    },
+    {
+      "category": "电子/标准件",
+      "name": "ShockBody_FL",
+      "mass_g": 12.0,
+      "method": "规格估算"
+    },
+    {
+      "category": "电子/标准件",
+      "name": "ShockBody_FR",
+      "mass_g": 12.0,
+      "method": "规格估算"
+    },
+    {
+      "category": "电子/标准件",
+      "name": "ShockBody_RL",
+      "mass_g": 12.0,
+      "method": "规格估算"
+    },
+    {
+      "category": "电子/标准件",
+      "name": "ShockBody_RR",
+      "mass_g": 12.0,
+      "method": "规格估算"
+    },
+    {
+      "category": "电子/标准件",
+      "name": "ShockSpring_FL",
+      "mass_g": 3.0,
+      "method": "规格估算"
+    },
+    {
+      "category": "电子/标准件",
+      "name": "ShockSpring_FR",
+      "mass_g": 3.0,
+      "method": "规格估算"
+    },
+    {
+      "category": "电子/标准件",
+      "name": "ShockSpring_RL",
+      "mass_g": 3.0,
+      "method": "规格估算"
+    },
+    {
+      "category": "电子/标准件",
+      "name": "ShockSpring_RR",
+      "mass_g": 3.0,
+      "method": "规格估算"
+    },
+    {
+      "category": "TPU 95A 打印",
+      "name": "Skirt_Front",
+      "mass_g": 5.2,
+      "method": "4.3 cm³ CAD 体积×密度"
+    },
+    {
+      "category": "TPU 95A 打印",
+      "name": "Skirt_L",
+      "mass_g": 4.2,
+      "method": "3.5 cm³ CAD 体积×密度"
+    },
+    {
+      "category": "TPU 95A 打印",
+      "name": "Skirt_R",
+      "mass_g": 4.2,
+      "method": "3.5 cm³ CAD 体积×密度"
+    },
+    {
+      "category": "TPU 95A 打印",
+      "name": "Skirt_Rear",
+      "mass_g": 5.2,
+      "method": "4.3 cm³ CAD 体积×密度"
+    },
+    {
+      "category": "PETG/PA-CF 打印",
+      "name": "SpurGear_L",
+      "mass_g": 5.8,
+      "method": "4.5 cm³ CAD 体积×密度"
+    },
+    {
+      "category": "PETG/PA-CF 打印",
+      "name": "SpurGear_R",
+      "mass_g": 5.8,
+      "method": "4.5 cm³ CAD 体积×密度"
+    },
+    {
+      "category": "电子/标准件",
+      "name": "SteeringServo",
+      "mass_g": 40.0,
+      "method": "规格估算"
+    },
+    {
+      "category": "PETG/PA-CF 打印",
+      "name": "TieRod_L",
+      "mass_g": 1.7,
+      "method": "1.3 cm³ CAD 体积×密度"
+    },
+    {
+      "category": "PETG/PA-CF 打印",
+      "name": "TieRod_R",
+      "mass_g": 1.7,
+      "method": "1.3 cm³ CAD 体积×密度"
+    },
+    {
+      "category": "橡胶轮胎",
+      "name": "Tire_FL",
+      "mass_g": 54.3,
+      "method": "49.4 cm³ CAD 体积×密度"
+    },
+    {
+      "category": "橡胶轮胎",
+      "name": "Tire_FR",
+      "mass_g": 54.3,
+      "method": "49.4 cm³ CAD 体积×密度"
+    },
+    {
+      "category": "橡胶轮胎",
+      "name": "Tire_RL",
+      "mass_g": 54.3,
+      "method": "49.4 cm³ CAD 体积×密度"
+    },
+    {
+      "category": "橡胶轮胎",
+      "name": "Tire_RR",
+      "mass_g": 54.3,
+      "method": "49.4 cm³ CAD 体积×密度"
+    },
+    {
+      "category": "PETG/PA-CF 打印",
+      "name": "Wishbone_FL_Lower",
+      "mass_g": 4.2,
+      "method": "3.3 cm³ CAD 体积×密度"
+    },
+    {
+      "category": "PETG/PA-CF 打印",
+      "name": "Wishbone_FL_Upper",
+      "mass_g": 3.0,
+      "method": "2.4 cm³ CAD 体积×密度"
+    },
+    {
+      "category": "PETG/PA-CF 打印",
+      "name": "Wishbone_FR_Lower",
+      "mass_g": 4.2,
+      "method": "3.3 cm³ CAD 体积×密度"
+    },
+    {
+      "category": "PETG/PA-CF 打印",
+      "name": "Wishbone_FR_Upper",
+      "mass_g": 3.0,
+      "method": "2.4 cm³ CAD 体积×密度"
+    },
+    {
+      "category": "PETG/PA-CF 打印",
+      "name": "Wishbone_RL_Lower",
+      "mass_g": 4.2,
+      "method": "3.3 cm³ CAD 体积×密度"
+    },
+    {
+      "category": "PETG/PA-CF 打印",
+      "name": "Wishbone_RL_Upper",
+      "mass_g": 2.8,
+      "method": "2.2 cm³ CAD 体积×密度"
+    },
+    {
+      "category": "PETG/PA-CF 打印",
+      "name": "Wishbone_RR_Lower",
+      "mass_g": 4.2,
+      "method": "3.3 cm³ CAD 体积×密度"
+    },
+    {
+      "category": "PETG/PA-CF 打印",
+      "name": "Wishbone_RR_Upper",
+      "mass_g": 2.8,
+      "method": "2.2 cm³ CAD 体积×密度"
+    },
+    {
+      "category": "电子/标准件",
+      "name": "EDF 无刷电机+电子(70mm EDF 内含)",
+      "mass_g": 75.0,
+      "method": "规格估算"
+    },
+    {
+      "category": "电子/标准件",
+      "name": "M3 紧固件/球头/轴承/线材等",
+      "mass_g": 45.0,
+      "method": "估算"
+    }
+  ]
+}

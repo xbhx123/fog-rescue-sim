@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 620" width="960" height="620" style="font-family: 'Source Han Sans CN', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif; background: #f8fafc;">
+<text x="480" y="30" text-anchor="middle" font-size="17" font-weight="700" fill="#0f172a">双视角与双时钟对比：裁判全局视口 vs 车端手机 720×540 双逻辑视口（融合方案）</text>
+<text x="480" y="50" text-anchor="middle" font-size="11.5" fill="#475569">注意阶段 2：车载第一视角画面已近全白（fog_alpha=0.98），裁判层仍完整可见障碍；显示时钟滞后于裁判时钟 80 ms</text>
+<rect x="20" y="66" width="295" height="534" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+<text x="167.5" y="88" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">阶段 1：入雾前正常视觉</text>
+<text x="167.5" y="106" text-anchor="middle" font-size="10.5" font-family="'Maple Mono CN', 'DejaVu Sans Mono', monospace" fill="#334155">t_ref=0.92s | t_disp=0.84s</text>
+<text x="35" y="125" font-size="10.5" font-weight="600" fill="#1e3a8a">裁判视角（真值位姿 + 障碍全见）</text>
+<rect x="35" y="130" width="265" height="134" fill="#1e40af" stroke="#0f172a" stroke-width="1.2"/>
+<rect x="35" y="185.5" width="265" height="47.9" fill="#f8fafc"/>
+<rect x="109.7" y="171.2" width="90.0" height="76.6" fill="#e2e8f0" fill-opacity="0.5" stroke="#64748b" stroke-dasharray="3,2"/>
+<circle cx="157.5" cy="212.3" r="5.7" fill="#dc2626"/>
+<line x1="115.6" y1="188.6" x2="262.8" y2="182.3" stroke="#34d399" stroke-width="1"/>
+<line x1="115.6" y1="188.6" x2="262.8" y2="161.0" stroke="#34d399" stroke-width="1"/>
+<line x1="115.6" y1="188.6" x2="260.9" y2="140.3" stroke="#34d399" stroke-width="1"/>
+<line x1="115.6" y1="188.6" x2="252.8" y2="132.9" stroke="#34d399" stroke-width="1"/>
+<line x1="115.6" y1="188.6" x2="242.0" y2="132.9" stroke="#34d399" stroke-width="1"/>
+<line x1="115.6" y1="188.6" x2="228.7" y2="132.9" stroke="#34d399" stroke-width="1"/>
+<line x1="115.6" y1="188.6" x2="213.2" y2="132.9" stroke="#34d399" stroke-width="1"/>
+<line x1="115.6" y1="188.6" x2="195.9" y2="132.9" stroke="#34d399" stroke-width="1"/>
+<polygon points="111.1,179.1 88.0,192.6 98.6,210.8 121.7,197.2" fill="#10b981" stroke="#064e3b" stroke-width="1.2"/>
+<text x="35" y="287" font-size="10.5" font-weight="600" fill="#0f766e">车端俯视逻辑口 (720×540 延迟帧)</text>
+<rect x="35" y="292" width="265" height="134" fill="#1d4ed8" stroke="#0f172a" stroke-width="1.2"/>
+<rect x="35" y="345.6" width="265" height="48.2" fill="#ffffff" stroke="#0f172a" stroke-width="1"/>
+<rect x="153.5" y="351.0" width="28" height="20" rx="3" fill="#22c55e" stroke="#064e3b" stroke-width="1.2"/>
+<text x="35" y="454" font-size="10.5" font-weight="600" fill="#7c2d12">车端第一视角逻辑口 (720×540)</text>
+<rect x="35" y="458" width="265" height="122" fill="#1e3a8a" stroke="#0f172a" stroke-width="1.2"/>
+<rect x="35" y="458" width="265" height="42" fill="#e2e8f0"/>
+<polygon points="142.5,500 184.9,500 250.2,580 59.4,580" fill="#ffffff" stroke="#0f172a" stroke-width="1.8"/>
+<rect x="37" y="560" width="261" height="18" rx="3" fill="#f8fafc" fill-opacity="0.88"/>
+<text x="41" y="573" font-size="9.5" font-family="'Maple Mono CN', 'DejaVu Sans Mono', monospace" fill="#0f172a">vis=1.00 | ToF=1.60m | TOF_AVOID</text>
+<rect x="333" y="66" width="295" height="534" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+<text x="480.5" y="88" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">阶段 2：浓雾白化 + ToF 绕柱</text>
+<text x="480.5" y="106" text-anchor="middle" font-size="10.5" font-family="'Maple Mono CN', 'DejaVu Sans Mono', monospace" fill="#334155">t_ref=1.78s | t_disp=1.70s</text>
+<text x="348" y="125" font-size="10.5" font-weight="600" fill="#1e3a8a">裁判视角（真值位姿 + 障碍全见）</text>
+<rect x="348" y="130" width="265" height="134" fill="#1e40af" stroke="#0f172a" stroke-width="1.2"/>
+<rect x="348" y="185.5" width="265" height="47.9" fill="#f8fafc"/>
+<rect x="422.7" y="171.2" width="90.0" height="76.6" fill="#e2e8f0" fill-opacity="0.5" stroke="#64748b" stroke-dasharray="3,2"/>
+<circle cx="470.5" cy="212.3" r="5.7" fill="#dc2626"/>
+<line x1="467.3" y1="194.4" x2="575.8" y2="259.2" stroke="#34d399" stroke-width="1"/>
+<line x1="467.3" y1="194.4" x2="575.8" y2="240.2" stroke="#34d399" stroke-width="1"/>
+<line x1="467.3" y1="194.4" x2="575.8" y2="219.4" stroke="#34d399" stroke-width="1"/>
+<line x1="467.3" y1="194.4" x2="575.8" y2="198.1" stroke="#34d399" stroke-width="1"/>
+<line x1="467.3" y1="194.4" x2="575.8" y2="176.8" stroke="#34d399" stroke-width="1"/>
+<line x1="467.3" y1="194.4" x2="575.8" y2="155.8" stroke="#34d399" stroke-width="1"/>
+<line x1="467.3" y1="194.4" x2="575.8" y2="135.6" stroke="#34d399" stroke-width="1"/>
+<line x1="467.3" y1="194.4" x2="575.8" y2="132.9" stroke="#34d399" stroke-width="1"/>
+<polygon points="467.7,183.9 441.0,185.1 441.9,206.1 468.7,204.9" fill="#10b981" stroke="#064e3b" stroke-width="1.2"/>
+<text x="348" y="287" font-size="10.5" font-weight="600" fill="#0f766e">车端俯视逻辑口 (720×540 延迟帧)</text>
+<rect x="348" y="292" width="265" height="134" fill="#1d4ed8" stroke="#0f172a" stroke-width="1.2"/>
+<rect x="348" y="345.6" width="265" height="48.2" fill="#ffffff" stroke="#0f172a" stroke-width="1"/>
+<rect x="466.5" y="345.7" width="28" height="20" rx="3" fill="#22c55e" stroke="#064e3b" stroke-width="1.2"/>
+<rect x="348" y="292" width="265" height="134" fill="#ffffff" fill-opacity="0.95"/>
+<text x="348" y="454" font-size="10.5" font-weight="600" fill="#7c2d12">车端第一视角逻辑口 (720×540)</text>
+<rect x="348" y="458" width="265" height="122" fill="#1e3a8a" stroke="#0f172a" stroke-width="1.2"/>
+<rect x="348" y="458" width="265" height="42" fill="#e2e8f0"/>
+<polygon points="453.1,500 495.5,500 555.4,580 364.6,580" fill="#ffffff" stroke="#0f172a" stroke-width="1.8"/>
+<rect x="348" y="458" width="265" height="122" fill="#f8fafc" fill-opacity="0.98"/>
+<rect x="350" y="560" width="261" height="18" rx="3" fill="#f8fafc" fill-opacity="0.88"/>
+<text x="354" y="573" font-size="9.5" font-family="'Maple Mono CN', 'DejaVu Sans Mono', monospace" fill="#0f172a">vis=0.02 | ToF=1.60m | TOF_AVOID_IN_FOG</text>
+<rect x="646" y="66" width="295" height="534" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+<text x="793.5" y="88" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">阶段 3：出雾恢复视觉循迹</text>
+<text x="793.5" y="106" text-anchor="middle" font-size="10.5" font-family="'Maple Mono CN', 'DejaVu Sans Mono', monospace" fill="#334155">t_ref=3.72s | t_disp=3.64s</text>
+<text x="661" y="125" font-size="10.5" font-weight="600" fill="#1e3a8a">裁判视角（真值位姿 + 障碍全见）</text>
+<rect x="661" y="130" width="265" height="134" fill="#1e40af" stroke="#0f172a" stroke-width="1.2"/>
+<rect x="661" y="185.5" width="265" height="47.9" fill="#f8fafc"/>
+<rect x="735.7" y="171.2" width="90.0" height="76.6" fill="#e2e8f0" fill-opacity="0.5" stroke="#64748b" stroke-dasharray="3,2"/>
+<circle cx="783.5" cy="212.3" r="5.7" fill="#dc2626"/>
+<line x1="856.8" y1="207.3" x2="888.8" y2="259.2" stroke="#34d399" stroke-width="1"/>
+<line x1="856.8" y1="207.3" x2="888.8" y2="259.2" stroke="#34d399" stroke-width="1"/>
+<line x1="856.8" y1="207.3" x2="888.8" y2="255.6" stroke="#34d399" stroke-width="1"/>
+<line x1="856.8" y1="207.3" x2="888.8" y2="234.9" stroke="#34d399" stroke-width="1"/>
+<line x1="856.8" y1="207.3" x2="888.8" y2="213.7" stroke="#34d399" stroke-width="1"/>
+<line x1="856.8" y1="207.3" x2="888.8" y2="192.3" stroke="#34d399" stroke-width="1"/>
+<line x1="856.8" y1="207.3" x2="888.8" y2="171.3" stroke="#34d399" stroke-width="1"/>
+<line x1="856.8" y1="207.3" x2="888.8" y2="150.9" stroke="#34d399" stroke-width="1"/>
+<polygon points="858.9,196.9 832.3,193.9 830.0,214.9 856.6,217.9" fill="#10b981" stroke="#064e3b" stroke-width="1.2"/>
+<text x="661" y="287" font-size="10.5" font-weight="600" fill="#0f766e">车端俯视逻辑口 (720×540 延迟帧)</text>
+<rect x="661" y="292" width="265" height="134" fill="#1d4ed8" stroke="#0f172a" stroke-width="1.2"/>
+<rect x="661" y="345.6" width="265" height="48.2" fill="#ffffff" stroke="#0f172a" stroke-width="1"/>
+<rect x="779.5" y="354.5" width="28" height="20" rx="3" fill="#22c55e" stroke="#064e3b" stroke-width="1.2"/>
+<text x="661" y="454" font-size="10.5" font-weight="600" fill="#7c2d12">车端第一视角逻辑口 (720×540)</text>
+<rect x="661" y="458" width="265" height="122" fill="#1e3a8a" stroke="#0f172a" stroke-width="1.2"/>
+<rect x="661" y="458" width="265" height="42" fill="#e2e8f0"/>
+<polygon points="770.0,500 812.4,500 881.3,580 690.5,580" fill="#ffffff" stroke="#0f172a" stroke-width="1.8"/>
+<rect x="663" y="560" width="261" height="18" rx="3" fill="#f8fafc" fill-opacity="0.88"/>
+<text x="667" y="573" font-size="9.5" font-family="'Maple Mono CN', 'DejaVu Sans Mono', monospace" fill="#0f172a">vis=1.00 | ToF=1.60m | VISION_TRACK</text>
+</svg>

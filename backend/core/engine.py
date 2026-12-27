@@ -49,11 +49,14 @@ class SimulationEngine:
         self.running = False
 
         self.vehicle_params = VehicleParams()
-        self.demo_agent = DemoAutopilotAgent(wheelbase_m=self.vehicle_params.wheelbase_m)
+        self.demo_agent = DemoAutopilotAgent(
+            wheelbase_m=self.vehicle_params.wheelbase_m,
+            max_steer_deg=self.vehicle_params.max_steer_deg,
+        )
         self.manual_agent = ManualKeyboardAgent(
             max_speed_mps=1.40, max_steer_deg=self.vehicle_params.max_steer_deg
         )
-        self.hil_agent = ExternalHilAgent()
+        self.hil_agent = ExternalHilAgent(max_steer_deg=self.vehicle_params.max_steer_deg)
         self.algo_v1_status = "视觉v1 · 就绪"
         self.last_yaw_rate_rad_s = 0.0
         self.demo_route = self.demo_agent.build_route(self.track, self.target_bay)
@@ -125,7 +128,10 @@ class SimulationEngine:
         self.vehicle.params = self.vehicle_params
         self.referee.vehicle_params = self.vehicle_params
         self.demo_agent.wheelbase_m = self.vehicle_params.wheelbase_m
+        self.demo_agent.max_steer_deg = self.vehicle_params.max_steer_deg
         self.manual_agent.max_steer_rad = math.radians(self.vehicle_params.max_steer_deg)
+        self.hil_agent.max_steer_rad = math.radians(self.vehicle_params.max_steer_deg)
+        self.demo_route = self.demo_agent.build_route(self.track, self.target_bay)
         self.last_frame = self._build_frame()
         return self.get_physics_config()
 
@@ -135,7 +141,10 @@ class SimulationEngine:
         self.vehicle.params = self.vehicle_params
         self.referee.vehicle_params = self.vehicle_params
         self.demo_agent.wheelbase_m = self.vehicle_params.wheelbase_m
+        self.demo_agent.max_steer_deg = self.vehicle_params.max_steer_deg
         self.manual_agent.max_steer_rad = math.radians(self.vehicle_params.max_steer_deg)
+        self.hil_agent.max_steer_rad = math.radians(self.vehicle_params.max_steer_deg)
+        self.demo_route = self.demo_agent.build_route(self.track, self.target_bay)
         self.last_frame = self._build_frame()
         return self.get_physics_config()
 
@@ -362,7 +371,7 @@ class SimulationEngine:
     def _init_bay_labels(self) -> None:
         """Vision v2: shuffle the numbers printed on the four physical parking bays each round."""
         bays = self.track.get("parking_bays", [])
-        if self.agent_id == "algo_v2_vision":
+        if self.agent_id in ("algo_v2_vision", "algo_v3_vision"):
             if self.bay_seed_override is not None:
                 self.bay_seed = int(self.bay_seed_override)
             else:
@@ -647,6 +656,11 @@ class SimulationEngine:
             ay_mps2=round(self.vehicle.ay, 3),
             steer_fl_deg=round(math.degrees(self.vehicle.steer_fl), 2),
             steer_fr_deg=round(math.degrees(self.vehicle.steer_fr), 2),
+            servo_horn_deg=round(self.vehicle.servo_horn_deg, 3),
+            wheel_angle_fl_rad=round(self.vehicle.wheel_angle_fl_rad, 4),
+            wheel_angle_fr_rad=round(self.vehicle.wheel_angle_fr_rad, 4),
+            wheel_angle_rl_rad=round(self.vehicle.wheel_angle_rl_rad, 4),
+            wheel_angle_rr_rad=round(self.vehicle.wheel_angle_rr_rad, 4),
             motor_rpm_l=round(self.vehicle.omega_rl * self.vehicle_params.gear_ratio * (60.0 / (2.0 * math.pi)), 1),
             motor_rpm_r=round(self.vehicle.omega_rr * self.vehicle_params.gear_ratio * (60.0 / (2.0 * math.pi)), 1),
             motor_current_l_a=round(self.vehicle.motor_current_l_a, 3),
@@ -686,10 +700,12 @@ class SimulationEngine:
             ):
                 cmd = cmd.model_copy(update={"target_v_mps": 0.0})
                 self.demo_stage = "⓪ 斑马线礼让行人 (V01 01:26)"
-        elif self.agent_id in ("external_hil", "algo_v1_vision", "algo_v2_vision"):
+        elif self.agent_id in ("external_hil", "algo_v1_vision", "algo_v2_vision", "algo_v3_vision"):
             cmd = self.hil_agent.step(self.dt_s)
             self.demo_stage = (
-                self.algo_v1_status if self.agent_id in ("algo_v1_vision", "algo_v2_vision") else "外部双端联调 (RTOS+Linux)"
+                self.algo_v1_status
+                if self.agent_id in ("algo_v1_vision", "algo_v2_vision", "algo_v3_vision")
+                else "外部双端联调 (RTOS+Linux)"
             )
         else:
             cmd = self.manual_agent.step(self.dt_s)
@@ -723,7 +739,12 @@ class SimulationEngine:
 
         road_id, _ = self._classify_location(self.vehicle.x, self.vehicle.y)
         self._update_dwell(road_id, parked_flag)
-        if self.dwell_status == "completed" and self.agent_id in ("demo_autopilot", "algo_v1_vision", "algo_v2_vision"):
+        if self.dwell_status == "completed" and self.agent_id in (
+            "demo_autopilot",
+            "algo_v1_vision",
+            "algo_v2_vision",
+            "algo_v3_vision",
+        ):
             self.running = False
 
         self.last_frame = self._build_frame()

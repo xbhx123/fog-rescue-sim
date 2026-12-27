@@ -1,0 +1,19 @@
+"""Run in a separate FreeCAD process with C1_BATCH=1 for unattended export."""
+import os
+import sys
+import traceback
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+try:
+    import build_r1
+    build_r1.build()
+except Exception:
+    traceback.print_exc()
+    if os.getenv("C1_BATCH") == "1":
+        sys.stderr.flush()
+        os._exit(1)
+    raise
+if os.getenv("C1_BATCH") == "1":
+    sys.stdout.flush()
+    os._exit(0)

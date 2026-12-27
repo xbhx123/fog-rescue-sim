@@ -1,0 +1,57 @@
+{
+  "accel_brake": {
+    "t_0_to_2ms": 1.44,
+    "v_max": 1.9993020350190165,
+    "brake_stop_dist_m": 0.45488248611555004,
+    "brake_time_s": 0.4800000000000004,
+    "max_pitch_deg": 0.4335641984098381
+  },
+  "constant_turn": {
+    "u": 0.7,
+    "v_target": 1.5,
+    "kinematic_R_mm": 687.7523314135454,
+    "kinematic_inner_deg": 18.14569199342405,
+    "kinematic_outer_deg": 15.308050459840208,
+    "yaw_rate_ss_rad_s": 1.8173695320797834,
+    "v_ss_m_s": 1.357488956398745,
+    "radius_actual_mm": 746.9526326025975,
+    "lat_accel_ss_m_s2": 2.4670590694938603,
+    "vlat_ss": 0.1584665449736577,
+    "roll_ss_deg": 0.09452374945964466,
+    "max_roll_deg": 0.21644372817566612,
+    "max_lat_accel": 2.5321058761370674
+  },
+  "slalom": {
+    "v_target": 1.5,
+    "ref_amplitude_m": 0.3,
+    "ref_wavelength_m": 4.0,
+    "controller": "delta = atan(L*kappa_ref) + heading_err + atan(3.0*lat_err/v)",
+    "max_lateral_y_m": 0.291933941037461,
+    "max_tracking_error_m": 0.15033399782490597,
+    "final_y_m": -0.285658241154906,
+    "final_y_ref_m": -0.29485977033875865,
+    "max_roll_deg": 0.16946335719530276,
+    "max_lat_accel_m_s2": 1.883375052657431
+  },
+  "model": {
+    "total_mass_kg": 0.7609999999999999,
+    "chassis_kg": 0.536,
+    "wheel_kg": [
+      0.043,
+      0.043,
+      0.067,
+      0.067
+    ],
+    "cg_z_m": 0.038,
+    "cg_x_m": -0.01,
+    "wheelbase_m": 0.2,
+    "front_track_m": 0.155,
+    "rear_track_m": 0.155,
+    "tire_radius_m": 0.032,
+    "friction": 0.9,
+    "max_rear_torque_Nm": 0.28,
+    "gear_ratio": "64:14 (4.57:1)",
+    "timestep_s": 0.002,
+    "suspension": "front kingpin coil springs (k=1800 N/m, c=18, +-4.5 mm); rigid rear pod + 4 mm equivalent tyre compliance"
+  }
+}

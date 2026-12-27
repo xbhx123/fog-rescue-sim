@@ -187,26 +187,6 @@ impl Mesh {
         self.add_prism(&poly, y0, y1, top, side);
     }
 
-    fn push_v3(&mut self, pos: Vec3, normal: Vec3, color: [f32; 4]) -> u32 {
-        let idx = self.vertices.len() as u32;
-        let n = normal.normalize_or_zero();
-        self.vertices.push(Vertex {
-            pos: pos.to_array(),
-            normal: [n.x, n.y, n.z],
-            color,
-            uv: self.white_uv,
-        });
-        idx
-    }
-
-    fn add_quad_v3(&mut self, a: Vec3, b: Vec3, c: Vec3, d: Vec3, normal: Vec3, color: [f32; 4]) {
-        let i = self.push_v3(a, normal, color);
-        self.push_v3(b, normal, color);
-        self.push_v3(c, normal, color);
-        self.push_v3(d, normal, color);
-        self.indices.extend_from_slice(&[i, i + 1, i + 2, i, i + 2, i + 3]);
-    }
-
     #[allow(clippy::too_many_arguments)]
     fn add_cylinder_y(
         &mut self,
@@ -336,87 +316,6 @@ impl Mesh {
         self.add_cylinder_y(center, 0.022, 0.019, 0.0, 0.006, 16, base_col, base_col);
         self.add_cylinder_y(center, 0.007, 0.007, 0.006, height, 12, pole_col, pole_col);
         self.add_cylinder_y(center, 0.010, 0.010, (height - 0.010).max(0.010), height, 12, collar_col, collar_col);
-    }
-
-    fn add_local_box(
-        &mut self,
-        origin: Vec3,
-        fwd: Vec3,
-        up: Vec3,
-        right: Vec3,
-        center: Vec3,
-        size: Vec3,
-        top_col: [f32; 4],
-        side_col: [f32; 4],
-    ) {
-        let hx = size.x * 0.5;
-        let hy = size.y * 0.5;
-        let hz = size.z * 0.5;
-        let p = |x: f32, y: f32, z: f32| {
-            origin + fwd * (center.x + x) + up * (center.y + y) + right * (center.z + z)
-        };
-        // Top (+up) & Bottom (-up)
-        self.add_quad_v3(p(-hx, hy, -hz), p(hx, hy, -hz), p(hx, hy, hz), p(-hx, hy, hz), up, top_col);
-        self.add_quad_v3(p(-hx, -hy, hz), p(hx, -hy, hz), p(hx, -hy, -hz), p(-hx, -hy, -hz), -up, side_col);
-        // Front (+fwd) & Back (-fwd)
-        self.add_quad_v3(p(hx, -hy, -hz), p(hx, -hy, hz), p(hx, hy, hz), p(hx, hy, -hz), fwd, side_col);
-        self.add_quad_v3(p(-hx, -hy, hz), p(-hx, -hy, -hz), p(-hx, hy, -hz), p(-hx, hy, hz), -fwd, side_col);
-        // Right (+right) & Left (-right)
-        self.add_quad_v3(p(-hx, -hy, hz), p(hx, -hy, hz), p(hx, hy, hz), p(-hx, hy, hz), right, side_col);
-        self.add_quad_v3(p(hx, -hy, -hz), p(-hx, -hy, -hz), p(-hx, hy, -hz), p(hx, hy, -hz), -right, side_col);
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    fn add_local_cyl(
-        &mut self,
-        origin: Vec3,
-        axis_a: Vec3,
-        axis_b: Vec3,
-        axis_len: Vec3,
-        center: Vec3,
-        r_a: f32,
-        r_b: f32,
-        length: f32,
-        segs: usize,
-        cap_col: [f32; 4],
-        side_col: [f32; 4],
-    ) {
-        let half = length * 0.5;
-        let c0 = origin + axis_a * center.x + axis_b * center.y + axis_len * (center.z - half);
-        let c1 = origin + axis_a * center.x + axis_b * center.y + axis_len * (center.z + half);
-        let base = self.vertices.len() as u32;
-        for i in 0..=segs {
-            let a = i as f32 / segs as f32 * std::f32::consts::TAU;
-            let (sa, ca) = a.sin_cos();
-            let radial = axis_a * (ca * r_a) + axis_b * (sa * r_b);
-            let n = (axis_a * (ca / r_a.max(1e-4)) + axis_b * (sa / r_b.max(1e-4))).normalize_or_zero();
-            self.push_v3(c0 + radial, n, side_col);
-            self.push_v3(c1 + radial, n, side_col);
-        }
-        for i in 0..segs as u32 {
-            let k = base + i * 2;
-            self.indices.extend_from_slice(&[k, k + 2, k + 3, k, k + 3, k + 1]);
-        }
-        let i0 = self.push_v3(c0, -axis_len, cap_col);
-        let b0 = self.vertices.len() as u32;
-        for i in 0..=segs {
-            let a = i as f32 / segs as f32 * std::f32::consts::TAU;
-            let radial = axis_a * (a.cos() * r_a) + axis_b * (a.sin() * r_b);
-            self.push_v3(c0 + radial, -axis_len, cap_col);
-        }
-        for i in 0..segs as u32 {
-            self.push_triangle(i0, b0 + i + 1, b0 + i);
-        }
-        let i1 = self.push_v3(c1, axis_len, cap_col);
-        let b1 = self.vertices.len() as u32;
-        for i in 0..=segs {
-            let a = i as f32 / segs as f32 * std::f32::consts::TAU;
-            let radial = axis_a * (a.cos() * r_a) + axis_b * (a.sin() * r_b);
-            self.push_v3(c1 + radial, axis_len, cap_col);
-        }
-        for i in 0..segs as u32 {
-            self.push_triangle(i1, b1 + i, b1 + i + 1);
-        }
     }
 }
 
@@ -994,7 +893,7 @@ pub fn build_tof_fan(frame: &Frame, arena_h: f32) -> Mesh {
     let center = Vec2::new(frame.x_m as f32, frame.y_m as f32);
     let yaw = frame.yaw_rad as f32;
     let (s, co) = yaw.sin_cos();
-    let origin = center + Vec2::new(co * 0.24, s * 0.24);
+    let origin = center + Vec2::new(co * 0.2507, s * 0.2507);
     let half_fov = 28_f32.to_radians();
     for (i, range) in frame.tof_ranges_m.iter().enumerate() {
         let d = (*range as f32).max(0.0);
@@ -1010,7 +909,7 @@ pub fn build_tof_fan(frame: &Frame, arena_h: f32) -> Mesh {
             color_linear(56, 189, 248)
         };
         color[3] = if d < 0.35 { 0.92 } else if d < 1.15 { 0.85 } else { 0.30 };
-        mesh.add_beam(origin, end, 0.045, 0.005, color);
+        mesh.add_beam(origin, end, 0.035, 0.005, color);
     }
     mesh
 }
@@ -1019,108 +918,13 @@ pub fn build_tof_fan(frame: &Frame, arena_h: f32) -> Mesh {
 /// camera in the Three.js reference excludes the car model (LAYER_WORLD vs LAYER_GLOBAL_ONLY).
 pub fn build_dynamic(frame: &Frame, arena_h: f32, include_car: bool) -> Mesh {
     let mut mesh = Mesh::with_height(arena_h);
-    let body = color_linear(16, 185, 129);
-    let body_side = color_linear(5, 150, 105);
-    let dark = color_linear(15, 23, 42);
     let c = Vec2::new(frame.x_m as f32, frame.y_m as f32);
     let yaw = frame.yaw_rad as f32;
     let (s, co) = yaw.sin_cos();
     let local = |fx: f32, lat: f32| c + Vec2::new(co * fx - s * lat, s * fx + co * lat);
 
     if include_car {
-        let heave = frame.bump_heave_m as f32;
-        let pitch = (frame.bump_pitch_deg as f32).to_radians().clamp(-0.14, 0.14);
-        let roll = (frame.bump_roll_deg as f32).to_radians().clamp(-0.14, 0.14);
-
-        let origin_g = Vec3::new(c.x, 0.0, arena_h - c.y);
-        let base_fwd = Vec3::new(co, 0.0, -s);
-        let base_right = Vec3::new(s, 0.0, co);
-        let base_up = Vec3::Y;
-
-        // Articulated body frame (clamped so roof LEDs never exceed 0.152 m in tests).
-        let (sp, cp) = pitch.sin_cos();
-        let (sr, cr) = roll.sin_cos();
-        let body_fwd = (base_fwd * cp + base_up * sp).normalize_or_zero();
-        let up_p = base_up * cp - base_fwd * sp;
-        let body_up = (up_p * cr + base_right * sr).normalize_or_zero();
-        let body_right = (base_right * cr - up_p * sr).normalize_or_zero();
-        let body_origin = origin_g + Vec3::new(0.0, heave.clamp(-0.008, 0.008), 0.0);
-
-        let carbon = color_linear(26, 32, 44);
-        let alloy = color_linear(148, 163, 184);
-        let dark_metal = color_linear(51, 65, 85);
-        let pcb_green = color_linear(13, 92, 68);
-        let lipo_blue = color_linear(37, 99, 235);
-        let tire_col = color_linear(22, 26, 34);
-        let rim_col = color_linear(156, 168, 184);
-        let hub_col = color_linear(30, 41, 59);
-        let led_red = color_linear(255, 34, 68);
-        let headlight = color_linear(248, 250, 225);
-        let taillight = if frame.v_mps < -0.02 {
-            color_linear(248, 250, 252)
-        } else if frame.v_mps <= 0.02 {
-            color_linear(255, 50, 50)
-        } else {
-            color_linear(185, 28, 28)
-        };
-
-        // 1. Carbon lower chassis deck & sculpted emerald-teal upper shell.
-        mesh.add_local_box(body_origin, body_fwd, body_up, body_right, Vec3::new(0.095, 0.022, 0.0), Vec3::new(0.285, 0.008, 0.172), carbon, carbon);
-        mesh.add_local_box(body_origin, body_fwd, body_up, body_right, Vec3::new(0.090, 0.044, 0.0), Vec3::new(0.236, 0.036, 0.156), body, body_side);
-        // Tapered nose fairing & rear deck lip.
-        mesh.add_local_box(body_origin, body_fwd, body_up, body_right, Vec3::new(0.214, 0.038, 0.0), Vec3::new(0.042, 0.024, 0.132), body, body_side);
-        mesh.add_local_box(body_origin, body_fwd, body_up, body_right, Vec3::new(-0.032, 0.056, 0.0), Vec3::new(0.024, 0.022, 0.162), carbon, dark_metal);
-
-        // 2. Loongson 2K0300 mainboard PCB, heatsink & 3S LiPo battery pack.
-        mesh.add_local_box(body_origin, body_fwd, body_up, body_right, Vec3::new(0.115, 0.064, 0.0), Vec3::new(0.090, 0.004, 0.068), pcb_green, pcb_green);
-        mesh.add_local_box(body_origin, body_fwd, body_up, body_right, Vec3::new(0.118, 0.071, 0.0), Vec3::new(0.028, 0.010, 0.028), alloy, dark_metal);
-        mesh.add_local_box(body_origin, body_fwd, body_up, body_right, Vec3::new(0.030, 0.068, 0.0), Vec3::new(0.064, 0.014, 0.044), lipo_blue, dark_metal);
-
-        // 3. Suspension arms & steering tie-rod.
-        for fx in [0.0_f32, 0.190] {
-            mesh.add_local_box(body_origin, body_fwd, body_up, body_right, Vec3::new(fx, 0.024, 0.0), Vec3::new(0.014, 0.008, 0.172), dark_metal, dark_metal);
-        }
-        mesh.add_local_box(body_origin, body_fwd, body_up, body_right, Vec3::new(0.168, 0.024, 0.0), Vec3::new(0.006, 0.006, 0.160), alloy, alloy);
-
-        // 4. Dual horizontal cylindrical rear BLDC motor cans & gearbox housings.
-        for z_off in [-0.048_f32, 0.048] {
-            mesh.add_local_cyl(body_origin, body_fwd, body_up, body_right, Vec3::new(0.0, 0.032, z_off), 0.015, 0.015, 0.038, 12, alloy, dark_metal);
-        }
-
-        // 5. Front bumper, ToF optical module, headlights & taillights.
-        mesh.add_local_box(body_origin, body_fwd, body_up, body_right, Vec3::new(0.238, 0.025, 0.0), Vec3::new(0.012, 0.016, 0.184), carbon, carbon);
-        mesh.add_local_box(body_origin, body_fwd, body_up, body_right, Vec3::new(0.244, 0.039, 0.0), Vec3::new(0.008, 0.010, 0.036), color_linear(56, 189, 248), dark);
-        for z_off in [-0.062_f32, 0.062] {
-            mesh.add_local_box(body_origin, body_fwd, body_up, body_right, Vec3::new(0.236, 0.040, z_off), Vec3::new(0.006, 0.008, 0.020), headlight, headlight);
-            mesh.add_local_box(body_origin, body_fwd, body_up, body_right, Vec3::new(-0.044, 0.048, z_off), Vec3::new(0.006, 0.008, 0.022), taillight, taillight);
-        }
-
-        // 6. Precision FPV camera housing & lens barrel at (0.145, 0.105) + mast + IR marker board (<=0.152 m).
-        mesh.add_local_cyl(body_origin, body_fwd, body_right, body_up, Vec3::new(0.075, 0.0, 0.099), 0.007, 0.007, 0.076, 12, alloy, alloy);
-        mesh.add_local_box(body_origin, body_fwd, body_up, body_right, Vec3::new(0.140, 0.104, 0.0), Vec3::new(0.024, 0.024, 0.028), carbon, dark_metal);
-        mesh.add_local_cyl(body_origin, body_right, body_up, body_fwd, Vec3::new(0.0, 0.104, 0.155), 0.009, 0.009, 0.016, 12, dark, alloy);
-        mesh.add_local_box(body_origin, body_fwd, body_up, body_right, Vec3::new(0.075, 0.140, 0.0), Vec3::new(0.078, 0.005, 0.078), dark, dark);
-        for (fx, z_off) in [(0.047_f32, 0.028_f32), (0.103, 0.028), (0.047, -0.028), (0.093, -0.022)] {
-            mesh.add_local_cyl(body_origin, body_fwd, body_right, body_up, Vec3::new(fx, z_off, 0.145), 0.006, 0.006, 0.007, 10, led_red, led_red);
-        }
-
-        // 7. Four smooth 16-segment cylindrical wheels grounded at y=0.030m with dynamic Ackermann steer.
-        let fl_rad = (frame.steer_fl_deg as f32).to_radians();
-        let fr_rad = (frame.steer_fr_deg as f32).to_radians();
-        let wheels = [
-            (0.0_f32, 0.093_f32, 0.0_f32),   // RL
-            (0.0, -0.093, 0.0),              // RR
-            (0.190, 0.093, fl_rad),          // FL
-            (0.190, -0.093, fr_rad),         // FR
-        ];
-        for (fx, z_right, st) in wheels {
-            let (ws, wc) = st.sin_cos();
-            let w_fwd = (base_fwd * wc - base_right * ws).normalize_or_zero();
-            let w_right = (base_right * wc + base_fwd * ws).normalize_or_zero();
-            let w_center = origin_g + base_fwd * fx + base_right * z_right + Vec3::new(0.0, 0.030, 0.0);
-            mesh.add_local_cyl(w_center, w_fwd, base_up, w_right, Vec3::ZERO, 0.030, 0.030, 0.028, 16, rim_col, tire_col);
-            mesh.add_local_cyl(w_center, w_fwd, base_up, w_right, Vec3::ZERO, 0.011, 0.011, 0.030, 12, hub_col, hub_col);
-        }
+        crate::render::c1_model::append_boshi_c1(&mut mesh, frame, arena_h);
     }
 
     if frame.pedestrian_x_m > 0.0 && frame.pedestrian_y_m > 0.0 {
@@ -1174,7 +978,7 @@ pub fn build_dynamic(frame: &Frame, arena_h: f32, include_car: bool) -> Mesh {
     }
     // ToF near-range indicator: small cyan marker at the bumper (global view only).
     if include_car && frame.tof_min_range_m < 1.15 && frame.tof_min_range_m > 0.0 {
-        mesh.add_box(local(0.24, 0.0), 0.02, 0.04, yaw, 0.04, 0.052, color_linear(56, 189, 248), color_linear(56, 189, 248));
+        mesh.add_box(local(0.2507, 0.0), 0.016, 0.036, yaw, 0.020, 0.032, color_linear(56, 189, 248), color_linear(56, 189, 248));
     }
     mesh
 }
